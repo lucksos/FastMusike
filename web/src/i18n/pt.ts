@@ -95,6 +95,8 @@ export const pt: Messages = {
 
   dialogs: {
     addToPlaylist: "Adicionar à playlist",
+    saveIn: "Salvar em",
+    done: "Concluir",
     addManyToPlaylist: (n) => `Adicionar ${n} faixas à playlist`,
     newPlaylistName: "Nome da nova playlist",
     name: "Nome",
@@ -206,7 +208,7 @@ export const pt: Messages = {
     playNext: "Tocar a seguir",
     addToQueue: "Adicionar à fila",
     startRadio: "Iniciar rádio",
-    addToPlaylist: "Adicionar à playlist",
+    addToPlaylist: "Adicionar ou remover de playlists",
     removeFromPlaylist: "Remover desta playlist",
     openYoutube: "Abrir no YouTube",
   },
@@ -440,6 +442,12 @@ export const pt: Messages = {
     allAlreadyIn: (name) => `Já estavam todas em "${name}"`,
     ytdlpMissing: "O yt-dlp não foi encontrado. Sem ele nenhuma música toca.",
     ytdlpUpdate: (version) => `Nova versão do yt-dlp disponível (${version})`,
+    membership: (added, removed) => {
+      const lists = (n: number) => `${n} ${n === 1 ? "lista" : "listas"}`;
+      if (added && removed) return `Adicionada a ${lists(added)} e removida de ${removed}`;
+      return added ? `Adicionada a ${lists(added)}` : `Removida de ${lists(removed)}`;
+    },
+    membershipFailed: "Algumas mudanças não foram salvas. Tente de novo.",
   },
 
   offline: {

@@ -16,6 +16,8 @@ interface LibraryState extends Library {
   deletePlaylist: (id: string) => Promise<void>;
   addToPlaylist: (id: string, t: Track | Track[]) => Promise<void>;
   removeFromPlaylist: (id: string, trackId: string) => Promise<void>;
+  /** Puts one track in and out of several lists at once (the "Save in" sheet), with a single message at the end. */
+  setMembership: (track: Track, changes: { favorite?: boolean; add: string[]; remove: string[] }) => Promise<void>;
 }
 
 /** Favourite ids as a Set, built once per change of the list: each track row asks "is this a favourite?" on every
@@ -130,6 +132,49 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     } catch (e) {
       toast((e as Error).message, "error");
     }
+  },
+
+  setMembership: async (track, { favorite, add, remove }) => {
+    let added = 0;
+    let removed = 0;
+    let failed = false;
+    if (favorite !== undefined && favorite !== favoriteIds(get().favorites).has(track.id)) {
+      const prev = get().favorites;
+      set({ favorites: favorite ? [track, ...prev] : prev.filter((t) => t.id !== track.id) });
+      try {
+        const { favorites } = favorite ? await api.addFavorite(track) : await api.removeFavorite(track.id);
+        set({ favorites });
+        if (favorite) added++;
+        else removed++;
+      } catch {
+        set({ favorites: prev });
+        failed = true;
+      }
+    }
+    for (const id of add) {
+      try {
+        const p = await api.addToPlaylist(id, track);
+        set((s) => ({ playlists: replacePlaylist(s.playlists, p) }));
+        added++;
+      } catch {
+        failed = true;
+      }
+    }
+    for (const id of remove) {
+      const prev = get().playlists;
+      set({ playlists: prev.map((p) => (p.id === id ? { ...p, tracks: p.tracks.filter((t) => t.id !== track.id) } : p)) });
+      try {
+        const p = await api.removeFromPlaylist(id, track.id);
+        set((s) => ({ playlists: replacePlaylist(s.playlists, p) }));
+        removed++;
+      } catch {
+        set({ playlists: prev });
+        failed = true;
+      }
+    }
+    const t = getT();
+    if (failed) toast(t.toasts.membershipFailed, "error");
+    else if (added || removed) toast(t.toasts.membership(added, removed));
   },
 
   removeFromPlaylist: async (id, trackId) => {

@@ -101,6 +101,8 @@ export const en = {
 
   dialogs: {
     addToPlaylist: "Add to playlist",
+    saveIn: "Save in",
+    done: "Done",
     addManyToPlaylist: (n: number) => `Add ${n} tracks to a playlist`,
     newPlaylistName: "New playlist name",
     name: "Name",
@@ -212,7 +214,7 @@ export const en = {
     playNext: "Play next",
     addToQueue: "Add to queue",
     startRadio: "Start radio",
-    addToPlaylist: "Add to playlist",
+    addToPlaylist: "Add to or remove from playlists",
     removeFromPlaylist: "Remove from this playlist",
     openYoutube: "Open on YouTube",
   },
@@ -446,6 +448,12 @@ export const en = {
     allAlreadyIn: (name: string) => `They were all in "${name}" already`,
     ytdlpMissing: "yt-dlp wasn't found. No song plays without it.",
     ytdlpUpdate: (version: string) => `New yt-dlp version available (${version})`,
+    membership: (added: number, removed: number): string => {
+      const lists = (n: number) => `${n} ${n === 1 ? "list" : "lists"}`;
+      if (added && removed) return `Added to ${lists(added)} and removed from ${removed}`;
+      return added ? `Added to ${lists(added)}` : `Removed from ${lists(removed)}`;
+    },
+    membershipFailed: "Some changes couldn't be saved. Try again.",
   },
 
   offline: {
