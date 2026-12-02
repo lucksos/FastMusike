@@ -67,6 +67,8 @@ dependencies {
     implementation project(':capacitor-android')
     // Google sign-in for the Drive backup (MusikeGooglePlugin).
     implementation "com.google.android.gms:play-services-auth:21.3.0"
+    // Native playback (MusikeAudioPlugin): smoother than the WebView's audio on weak phones.
+    implementation "androidx.media3:media3-exoplayer:1.5.1"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

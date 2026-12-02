@@ -8,6 +8,7 @@ import { getLang, getT } from "../i18n";
 import { ApiError, type MusikeApi, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
+import { androidAudioBridge, audioEngine, setAudioEngine } from "./audio";
 import { androidDrive } from "./drive";
 import { Files, offlineUrl } from "./files";
 import { localPath, makeOffline } from "./offline";
@@ -155,5 +156,8 @@ export const offline = android
     )
   : null;
 export const drive = android ? androidDrive : null;
+
+export const audioBridge = androidAudioBridge();
+export const audioEngineSetting = android ? { current: audioEngine(), set: setAudioEngine } : null;
 
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

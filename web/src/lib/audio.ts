@@ -1,5 +1,10 @@
+import { audioBridge } from "./api";
+
 /**
  * The audio element the player drives.
+ *
+ * On Android (FastMusike) it is the same NativeAudio, backed by ExoPlayer (MusikeAudioPlugin.java via
+ * native/audio.ts): the WebView's own audio shares a process with the interface and stuttered on weak phones.
  *
  * On iOS it is not an `<audio>` at all: the web view's media stack gets cut off by YouTube a few hundred kilobytes
  * into a track (the element pauses, silently, around fifteen seconds), so the app plays natively through the
@@ -20,8 +25,8 @@ interface NativePayload {
   message?: string;
 }
 
-const nativeBridge = (globalThis as { webkit?: { messageHandlers?: { musikeAudio?: Bridge } } }).webkit?.messageHandlers
-  ?.musikeAudio;
+const nativeBridge: Bridge | null | undefined =
+  (globalThis as { webkit?: { messageHandlers?: { musikeAudio?: Bridge } } }).webkit?.messageHandlers?.musikeAudio ?? audioBridge;
 
 class Buffered {
   constructor(private to: number) {}
@@ -190,6 +195,12 @@ class NativeAudio extends EventTarget {
         this.readyState = 4;
         this.dispatchEvent(new Event("playing"));
         break;
+      case "paused":
+        // Paused by the system (a call, another app taking the audio, headphones unplugged).
+        if (this._paused) break;
+        this._paused = true;
+        this.dispatchEvent(new Event("pause"));
+        break;
       case "ended":
         this._ended = true;
         this._paused = true;
@@ -205,7 +216,7 @@ class NativeAudio extends EventTarget {
   }
 }
 
-/** The audio element for this platform: native on iOS, a real `<audio>` everywhere else. */
+/** The audio element for this platform: native on iOS and Android, a real `<audio>` everywhere else. */
 export function createAudio(): HTMLAudioElement {
   if (!nativeBridge) {
     const audio = new Audio();

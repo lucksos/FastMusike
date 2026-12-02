@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MusikeUpdaterPlugin.class);
         registerPlugin(MusikeFilesPlugin.class);
         registerPlugin(MusikeGooglePlugin.class);
+        registerPlugin(MusikeAudioPlugin.class);
         super.onCreate(savedInstanceState);
         // Draw behind the status and navigation bars on every Android version; the page pads itself
         // (env(safe-area-inset-*)) and the SystemBars plugin keeps the icons readable for the theme.

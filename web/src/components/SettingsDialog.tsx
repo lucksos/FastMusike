@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LANGUAGES, useI18n, useT, type Lang } from "../i18n";
-import { capabilities, type Channel } from "../lib/api";
+import { audioEngineSetting, capabilities, type Channel } from "../lib/api";
 import { cn } from "../lib/format";
 import { useAppearance } from "../stores/appearance";
 import { useSystem } from "../stores/system";
@@ -86,6 +86,7 @@ export function SettingsDialog() {
   const performance = useAppearance((s) => s.performance);
   const lowEnd = useAppearance((s) => s.lowEnd);
   const setAppearance = useAppearance((s) => s.set);
+  const [engine, setEngine] = useState(audioEngineSetting?.current ?? "native");
   const setTheme = useUi((s) => s.setTheme);
   const { info, status, load, update } = useSystem();
   const [channel, setChannel] = useState<Channel>("stable");
@@ -177,6 +178,32 @@ export function SettingsDialog() {
             ]}
           />
           <p className="px-1 text-xs text-fg-2">{t.settings.perfBody(performance, lowEnd)}</p>
+          {audioEngineSetting && (
+            <>
+              <p className="px-1 pt-2 text-[13px] text-fg-2">{t.settings.playback}</p>
+              <Segmented
+                label={t.settings.playback}
+                value={engine}
+                onChange={(v) => {
+                  audioEngineSetting?.set(v);
+                  setEngine(v);
+                }}
+                options={[
+                  ["native", t.settings.playbackNative],
+                  ["webview", t.settings.playbackWebview],
+                ]}
+              />
+              <p className="px-1 text-xs text-fg-2">{t.settings.playbackBody}</p>
+              {engine !== audioEngineSetting.current && (
+                <p className="flex flex-wrap items-center gap-2 px-1 text-xs text-fg">
+                  {t.settings.playbackRestart}
+                  <button type="button" onClick={() => location.reload()} className="font-semibold text-accent-text">
+                    {t.settings.restartNow}
+                  </button>
+                </p>
+              )}
+            </>
+          )}
         </section>
 
         <OfflineSection />

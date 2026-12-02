@@ -108,6 +108,11 @@ export const updater: Updater | null = null;
 
 /** Offline songs and the Google Drive backup exist only in the Android app (FastMusike). */
 export const offline: OfflineBackend | null = null;
+
+/** A native audio player to use instead of <audio> (lib/audio.ts); only on phones. */
+export const audioBridge: { postMessage(message: unknown): void } | null = null;
+/** Choosing between the native player and the WebView's <audio> (Android only). */
+export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
 export const drive: DriveBackend | null = null;
 
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */

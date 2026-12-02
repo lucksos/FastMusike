@@ -321,8 +321,8 @@ public class PlaybackService extends Service {
         if (wakeLock.isHeld()) wakeLock.release();
     }
 
-    // Audio focus (calls, other players) is left to the WebView: it takes focus when the music starts and pauses
-    // or resumes it on its own. Asking for focus here too would take it away from the WebView, which then pauses.
+    // Audio focus (calls, other players) is left to whatever plays the music: ExoPlayer (MusikeAudioPlugin) or, with
+    // the WebView engine, the WebView. Asking for focus here too would take it away from the player, which then pauses.
 
     // Headphones unplugged or Bluetooth disconnected: pause instead of playing out loud.
 

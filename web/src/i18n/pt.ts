@@ -322,6 +322,12 @@ export const pt: Messages = {
     perfAuto: "Automático",
     perfLite: "Leve",
     perfFull: "Completo",
+    playback: "Reprodução",
+    playbackNative: "Nativa",
+    playbackWebview: "WebView",
+    playbackBody: "A nativa toca a música fora da interface, sem as pequenas falhas que aparecem em aparelhos fracos. A WebView é o jeito original, mantido para o caso de algum problema.",
+    playbackRestart: "Vale quando o FastMusike abrir de novo.",
+    restartNow: "Reiniciar agora",
     perfBody: (mode, lowEnd) =>
       mode === "full"
         ? "Todos os efeitos ligados: barras translúcidas, capas desfocadas, painéis deslizando."

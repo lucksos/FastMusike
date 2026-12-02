@@ -328,6 +328,12 @@ export const en = {
     perfAuto: "Automatic",
     perfLite: "Light",
     perfFull: "Full",
+    playback: "Playback",
+    playbackNative: "Native",
+    playbackWebview: "WebView",
+    playbackBody: "Native plays the music outside the interface, without the small dropouts weak phones get. WebView is the original way, kept in case of trouble.",
+    playbackRestart: "Applies when FastMusike starts again.",
+    restartNow: "Restart now",
     perfBody: (mode: "auto" | "lite" | "full", lowEnd: boolean): string =>
       mode === "full"
         ? "Every effect on: frosted bars, blurred covers, sliding panels."
