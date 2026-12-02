@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
-import { selectCurrent, usePlayer, useStatusText } from "../player/player";
+import { selectCurrent, usePlayer, useProgress, useStatusText } from "../player/player";
 import { Artwork } from "./Artwork";
 import { PlayPauseIcon } from "./Controls";
 
@@ -18,7 +18,7 @@ export function TabBar() {
   return (
     <nav
       aria-label={t.nav.main}
-      className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/85 backdrop-blur-xl"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/85 backdrop-blur-xl lite:bg-bg lite:backdrop-blur-none"
     >
       <ul className="mx-auto grid h-16 max-w-md grid-cols-3">
         {tabs.map(({ to, key, Icon, end }) => (
@@ -53,17 +53,27 @@ export function TabBar() {
   );
 }
 
+/** The thin progress line under the mini player: the only part of it that changes several times a second. */
+function MiniProgress() {
+  const duration = usePlayer((s) => s.duration);
+  const position = useProgress((s) => s.position);
+  const ratio = duration > 0 ? Math.min(1, position / duration) : 0;
+  return (
+    <span className="absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-surface-4">
+      {/* scaleX instead of width: the compositor moves it without a layout pass. */}
+      <span className="block h-full w-full origin-left rounded-full bg-accent" style={{ transform: `scaleX(${ratio})` }} />
+    </span>
+  );
+}
+
 export function MiniPlayer() {
   const track = usePlayer(selectCurrent);
-  const position = usePlayer((s) => s.position);
-  const duration = usePlayer((s) => s.duration);
   const status = usePlayer((s) => s.status);
   const statusText = useStatusText();
   const toggle = usePlayer((s) => s.toggle);
   const t = useT();
   const navigate = useNavigate();
   if (!track) return null;
-  const pct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
 
   return (
     <div className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
@@ -91,9 +101,7 @@ export function MiniPlayer() {
           >
             <PlayPauseIcon size={24} />
           </button>
-          <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-surface-4">
-            <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-          </span>
+          <MiniProgress />
         </div>
       </div>
     </div>

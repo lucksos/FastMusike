@@ -19,8 +19,8 @@ import { useT } from "../i18n";
 import { capabilities } from "../lib/api";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
-import { usePlayer } from "../player/player";
-import { useLibrary } from "../stores/library";
+import { usePlayer, useProgress } from "../player/player";
+import { favoriteIds, useLibrary } from "../stores/library";
 import { IconButton, PlayDisc } from "./IconButton";
 import { Slider } from "./Slider";
 
@@ -94,9 +94,9 @@ export function Transport({ big = false }: { big?: boolean }) {
 
 export function Scrubber({ touch = false, className }: { touch?: boolean; className?: string }) {
   const t = useT();
-  const position = usePlayer((s) => s.position);
+  const position = useProgress((s) => s.position);
   const duration = usePlayer((s) => s.duration);
-  const buffered = usePlayer((s) => s.buffered);
+  const buffered = useProgress((s) => s.buffered);
   const seek = usePlayer((s) => s.seek);
   const [scrub, setScrub] = useState<number | null>(null);
   const shown = scrub ?? position;
@@ -143,7 +143,7 @@ export function Volume({ className }: { className?: string }) {
 }
 
 export function FavoriteButton({ track, size = "md" }: { track: Track | null; size?: "sm" | "md" | "lg" }) {
-  const isFavorite = useLibrary((s) => !!track && s.favorites.some((t) => t.id === track.id));
+  const isFavorite = useLibrary((s) => !!track && favoriteIds(s.favorites).has(track.id));
   const toggle = useLibrary((s) => s.toggleFavorite);
   const t = useT();
   return (

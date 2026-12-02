@@ -18,6 +18,18 @@ interface LibraryState extends Library {
   removeFromPlaylist: (id: string, trackId: string) => Promise<void>;
 }
 
+/** Favourite ids as a Set, built once per change of the list: each track row asks "is this a favourite?" on every
+ *  library update, and a linear search per row adds up on long lists and slow phones. */
+const favoriteSets = new WeakMap<Track[], Set<string>>();
+export function favoriteIds(favorites: Track[]): Set<string> {
+  let ids = favoriteSets.get(favorites);
+  if (!ids) {
+    ids = new Set(favorites.map((t) => t.id));
+    favoriteSets.set(favorites, ids);
+  }
+  return ids;
+}
+
 const replacePlaylist = (list: Playlist[], p: Playlist) => list.map((x) => (x.id === p.id ? p : x));
 
 export const useLibrary = create<LibraryState>((set, get) => ({
@@ -36,7 +48,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 
-  isFavorite: (id) => get().favorites.some((t) => t.id === id),
+  isFavorite: (id) => favoriteIds(get().favorites).has(id),
 
   toggleFavorite: async (track) => {
     const prev = get().favorites;

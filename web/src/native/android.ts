@@ -1,9 +1,10 @@
 import { App } from "@capacitor/app";
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { setLowEnd } from "../stores/appearance";
 import { installTvMode } from "../tv/tvMode";
 
 /** MusikeDevicePlugin.java: what kind of device this is. */
-const Device = registerPlugin<{ info(): Promise<{ tv: boolean }> }>("MusikeDevice", {
+const Device = registerPlugin<{ info(): Promise<{ tv: boolean; lowEnd?: boolean }> }>("MusikeDevice", {
   web: () => ({ info: async () => ({ tv: false }) }),
 });
 
@@ -11,7 +12,9 @@ const Device = registerPlugin<{ info(): Promise<{ tv: boolean }> }>("MusikeDevic
 if (Capacitor.isNativePlatform()) {
   // One APK for phones and TVs: on a TV, switch to the remote-friendly 10-foot UI (web/src/tv).
   void Device.info()
-    .then(({ tv }) => {
+    .then(({ tv, lowEnd }) => {
+      // Weak phones and TV boxes get the light mode unless the user picked otherwise (Settings > Performance).
+      if (typeof lowEnd === "boolean") setLowEnd(lowEnd);
       if (!tv) return;
       document.documentElement.dataset.tv = "1";
       installTvMode();

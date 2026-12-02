@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+/* Light mode for weak devices (Settings > Performance; automatic on low-end phones). See stores/appearance.ts. */
+@custom-variant lite (&:where([data-lite] *));
 /* The wide (labelled) rail, from 1280px up unless the user chose a compact sidebar in Settings (always compact on TV). */
 @custom-variant wide {
   @media (width >= 80rem) {
@@ -213,23 +215,45 @@
   animation-delay: -0.55s;
 }
 
+/* Loading placeholder. The highlight is a pseudo-element moved with transform, which the compositor animates on its
+   own; animating background-position (as before) repainted every placeholder on every frame, which a weak phone
+   showing a page full of covers could not keep up with. In a layer, so utilities like `absolute` still win. */
 @keyframes shimmer {
   from {
-    background-position: -200% 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position: 200% 0;
+    transform: translateX(100%);
   }
 }
-.skeleton {
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--surface-3), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 1.6s linear infinite;
+  }
+}
+
+/* Light mode: what is left are the effects that need the GPU on every frame or a full-screen layer. */
+[data-lite] .grain::after,
+[data-lite] .skeleton::after {
+  display: none;
+}
+[data-lite] .skeleton {
+  background: var(--surface-3);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .eq-live .eq-bar,
-  .skeleton {
+  .skeleton::after {
     animation: none;
   }
   *,

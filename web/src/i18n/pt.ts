@@ -318,6 +318,18 @@ export const pt: Messages = {
     dark: "Escuro",
     light: "Claro",
     language: "Idioma",
+    performance: "Desempenho",
+    perfAuto: "Automático",
+    perfLite: "Leve",
+    perfFull: "Completo",
+    perfBody: (mode, lowEnd) =>
+      mode === "full"
+        ? "Todos os efeitos ligados: barras translúcidas, capas desfocadas, painéis deslizando."
+        : mode === "lite"
+          ? "Menos efeitos para o app ficar fluido: barras sólidas, sem capas desfocadas nem textura de fundo, painéis aparecem sem deslizar."
+          : lowEnd
+            ? "Modo leve ligado: este aparelho parece precisar dele."
+            : "O modo leve liga sozinho em aparelhos mais lentos. Este recebe todos os efeitos.",
     engine: "Motor do YouTube",
     checking: "verificando",
     noVersion: "sem versão",

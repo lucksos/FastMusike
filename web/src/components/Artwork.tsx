@@ -43,7 +43,7 @@ function ArtworkImage({ src, fallback, alt = "", className, iconSize = 20 }: Pro
             else setState("error");
           }}
           className={cn(
-            "h-full w-full object-cover transition-opacity duration-300 ease-out-expo",
+            "h-full w-full object-cover transition-opacity duration-300 ease-out-expo lite:transition-none",
             state === "ok" ? "opacity-100" : "opacity-0",
           )}
         />

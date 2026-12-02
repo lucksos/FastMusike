@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { paths } from "../lib/routes";
-import { selectCurrent, usePlayer } from "../player/player";
+import { getPosition, selectCurrent, usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { isTvMode } from "../tv/tvMode";
@@ -34,12 +34,12 @@ export function useShortcuts() {
         case "ArrowRight":
           handled();
           if (e.shiftKey) p.next();
-          else p.seek(p.position + 5);
+          else p.seek(getPosition() + 5);
           break;
         case "ArrowLeft":
           handled();
           if (e.shiftKey) p.prev();
-          else p.seek(p.position - 5);
+          else p.seek(getPosition() - 5);
           break;
         case "ArrowUp":
           handled();

@@ -86,7 +86,10 @@ export async function restoreBackup(backup: Backup, mode: "merge" | "replace", a
     const player = usePlayer.getState();
     if (s.theme === "dark" || s.theme === "light") useUi.getState().setTheme(s.theme);
     if (isLang(s.lang)) useI18n.getState().setLang(s.lang);
-    if (s.appearance && typeof s.appearance === "object") useAppearance.getState().set(cleanAppearance(s.appearance));
+    // How fast this device is has nothing to do with the one the backup came from: keep the local choice.
+    if (s.appearance && typeof s.appearance === "object") {
+      useAppearance.getState().set({ ...cleanAppearance(s.appearance), performance: useAppearance.getState().performance });
+    }
     if (typeof s.autoRadio === "boolean") player.setAutoRadio(s.autoRadio);
     if (typeof s.volume === "number") player.setVolume(s.volume);
     if (s.quality === "sd" || s.quality === "hd") player.setQuality(s.quality);

@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
-import { useLibrary } from "../stores/library";
+import { favoriteIds, useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
@@ -100,7 +100,7 @@ export function SelectionBar({
   return (
     <div
       className={cn(
-        "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[5] border-b border-line bg-bg/80 px-4 py-2.5 backdrop-blur-xl md:top-16 md:bg-surface-1/80 md:px-6",
+        "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[5] border-b border-line bg-bg/80 px-4 py-2.5 backdrop-blur-xl md:top-16 md:bg-surface-1/80 md:px-6 lite:bg-bg lite:backdrop-blur-none md:lite:bg-surface-1",
         className,
       )}
     >
@@ -156,7 +156,7 @@ export function SelectableRow({
 }) {
   const isCurrent = usePlayer((s) => selectCurrent(s)?.id === track.id);
   const isPlaying = usePlayer((s) => s.status === "playing" || s.status === "loading");
-  const isFavorite = useLibrary((s) => s.favorites.some((f) => f.id === track.id));
+  const isFavorite = useLibrary((s) => favoriteIds(s.favorites).has(track.id));
   const t = useT();
 
   return (

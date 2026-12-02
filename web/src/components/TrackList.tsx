@@ -5,7 +5,7 @@ import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
-import { useLibrary } from "../stores/library";
+import { favoriteIds, useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
@@ -21,7 +21,7 @@ interface RowProps {
 const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, showAlbum }: RowProps) {
   const isCurrent = usePlayer((s) => selectCurrent(s)?.id === track.id);
   const isPlaying = usePlayer((s) => s.status === "playing" || s.status === "loading");
-  const isFavorite = useLibrary((s) => s.favorites.some((t) => t.id === track.id));
+  const isFavorite = useLibrary((s) => favoriteIds(s.favorites).has(track.id));
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   const openMenu = useUi((s) => s.openMenu);
   const t = useT();
@@ -39,6 +39,8 @@ const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, s
       onContextMenu={menuAt}
       className={cn(
         "group relative grid items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-surface-2 md:px-3",
+        // Long lists (playlists, genres) in light mode: rows off screen are skipped until scrolled near (56px tall).
+        "lite:[contain-intrinsic-size:auto_56px] lite:[content-visibility:auto]",
         showAlbum
           ? "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto] lg:grid-cols-[28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
           : "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto]",

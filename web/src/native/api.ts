@@ -1,26 +1,22 @@
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import {
-  album as albumPage,
-  ALBUM_ID,
-  artist as artistPage,
-  ARTIST_ID,
-  GENRE_ID,
-  genre as genrePage,
-  genreArtists,
-  genres,
-  searchAlbums,
-} from "../../../server/src/browse";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
-import { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
 import { ApiError, type MusikeApi, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
 import { nativeStorage } from "./storage";
-import { forgetUrl, resolveAudio } from "./streams";
+
+/** The YouTube side (youtubei.js and the code that uses it), fetched on first use: see native/youtube.ts. */
+let youtube: Promise<typeof import("./youtube")> | null = null;
+const yt = () => (youtube ??= import("./youtube"));
+
+// Warm it up once the first screen is up, so the first search doesn't wait for it either.
+const idle = (globalThis as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+if (idle) idle(() => void yt(), { timeout: 2500 });
+else setTimeout(() => void yt(), 1200);
 
 // The Android backend: the Musike server's own code (search, genres, artists, albums, library), running on the
 // phone instead of behind HTTP. The build swaps lib/api.ts for this module (see vite.config.ts).
@@ -59,33 +55,37 @@ export const api: MusikeApi = {
   search: (q, type, signal) =>
     call(async () => {
       if (!q.trim()) throw fail(400, "emptyQuery");
-      return search(q.trim().slice(0, 200), type, getLang());
+      return (await yt()).search(q.trim().slice(0, 200), type, getLang());
     }, signal),
-  suggest: (q, signal) => call(() => suggestions(q.trim().slice(0, 100), getLang()).catch(() => []), signal),
-  radio: (id) => call(() => radio(id)),
-  genres: () => call(() => genres(getLang())),
+  suggest: (q, signal) =>
+    call(async () => (await yt()).suggestions(q.trim().slice(0, 100), getLang()).catch(() => []), signal),
+  radio: (id) => call(async () => (await yt()).radio(id)),
+  genres: () => call(async () => (await yt()).genres(getLang())),
   genre: (id, signal) =>
     call(async () => {
-      if (!GENRE_ID.test(id)) throw fail(400, "invalidGenre");
-      return genrePage(id, getLang());
+      const y = await yt();
+      if (!y.GENRE_ID.test(id)) throw fail(400, "invalidGenre");
+      return y.genre(id, getLang());
     }, signal),
-  genreArtists: (id, offset) => call(() => genreArtists(id, offset, getLang())),
+  genreArtists: (id, offset) => call(async () => (await yt()).genreArtists(id, offset, getLang())),
   artist: (id, signal) =>
     call(async () => {
-      if (!ARTIST_ID.test(id)) throw fail(400, "invalidArtist");
-      return artistPage(id, getLang());
+      const y = await yt();
+      if (!y.ARTIST_ID.test(id)) throw fail(400, "invalidArtist");
+      return y.artist(id, getLang());
     }, signal),
   album: (id, signal) =>
     call(async () => {
-      if (!ALBUM_ID.test(id)) throw fail(400, "invalidAlbum");
-      return albumPage(id, getLang());
+      const y = await yt();
+      if (!y.ALBUM_ID.test(id)) throw fail(400, "invalidAlbum");
+      return y.album(id, getLang());
     }, signal),
-  searchAlbums: (q, signal) => call(() => searchAlbums(q.trim().slice(0, 200), getLang()), signal),
-  videoFor: (t) => call(() => findVideoFor(t.id, t.title, t.artist, t.duration)),
+  searchAlbums: (q, signal) => call(async () => (await yt()).searchAlbums(q.trim().slice(0, 200), getLang()), signal),
+  videoFor: (t) => call(async () => (await yt()).findVideoFor(t.id, t.title, t.artist, t.duration)),
   prepare: (id, signal) =>
     call(async () => {
       if (!VIDEO_ID.test(id)) throw fail(400, "invalidVideoId");
-      const r = await resolveAudio(id);
+      const r = await (await yt()).resolveAudio(id);
       return { id, title: r.title, duration: r.duration, hasSdVideo: false };
     }, signal),
 
@@ -114,10 +114,13 @@ export const api: MusikeApi = {
 };
 
 /** On the phone, the media element plays YouTube's stream directly: resolved here, no proxy needed. */
-export const streamSource = (id: string): Promise<string> => resolveAudio(id).then((r) => r.url);
+export const streamSource = (id: string): Promise<string> =>
+  yt()
+    .then((y) => y.resolveAudio(id))
+    .then((r) => r.url);
 
 export async function explainStreamError(url: string): Promise<{ message: string }> {
-  forgetUrl(url);
+  (await yt()).forgetUrl(url);
   return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
 }
 

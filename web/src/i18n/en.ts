@@ -324,6 +324,18 @@ export const en = {
     dark: "Dark",
     light: "Light",
     language: "Language",
+    performance: "Performance",
+    perfAuto: "Automatic",
+    perfLite: "Light",
+    perfFull: "Full",
+    perfBody: (mode: "auto" | "lite" | "full", lowEnd: boolean): string =>
+      mode === "full"
+        ? "Every effect on: frosted bars, blurred covers, sliding panels."
+        : mode === "lite"
+          ? "Fewer effects so the app stays smooth: solid bars, no blurred covers or background texture, panels fade instead of sliding."
+          : lowEnd
+            ? "Light mode is on: this device looks like it needs it."
+            : "Light mode turns on by itself on slower devices. This one gets every effect.",
     engine: "YouTube engine",
     checking: "checking",
     noVersion: "no version",

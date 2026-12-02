@@ -2,6 +2,7 @@ import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
+  GaugeIcon,
   MoonIcon,
   SunIcon,
   TranslateIcon,
@@ -11,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LANGUAGES, useI18n, useT, type Lang } from "../i18n";
 import { capabilities, type Channel } from "../lib/api";
 import { cn } from "../lib/format";
+import { useAppearance } from "../stores/appearance";
 import { useSystem } from "../stores/system";
 import { useUi } from "../stores/ui";
 import { BackupSection } from "./BackupSection";
@@ -78,6 +80,9 @@ export function SettingsDialog() {
   const open = useUi((s) => s.settingsOpen);
   const setOpen = useUi((s) => s.setSettingsOpen);
   const theme = useUi((s) => s.theme);
+  const performance = useAppearance((s) => s.performance);
+  const lowEnd = useAppearance((s) => s.lowEnd);
+  const setAppearance = useAppearance((s) => s.set);
   const setTheme = useUi((s) => s.setTheme);
   const { info, status, load, update } = useSystem();
   const [channel, setChannel] = useState<Channel>("stable");
@@ -150,6 +155,23 @@ export function SettingsDialog() {
             onChange={setLang}
             options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
           />
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">
+            <GaugeIcon size={14} /> {t.settings.performance}
+          </h3>
+          <Segmented
+            label={t.settings.performance}
+            value={performance}
+            onChange={(v) => setAppearance({ performance: v })}
+            options={[
+              ["auto", t.settings.perfAuto],
+              ["lite", t.settings.perfLite],
+              ["full", t.settings.perfFull],
+            ]}
+          />
+          <p className="px-1 text-xs text-fg-2">{t.settings.perfBody(performance, lowEnd)}</p>
         </section>
 
         <LayoutSection />

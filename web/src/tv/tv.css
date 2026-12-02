@@ -24,6 +24,13 @@ html[data-tv="1"] :focus {
   z-index: 3;
 }
 
+/* TV boxes are often weak: in light mode the focus ring keeps its glow but drops the large soft shadow, and only
+   the scale (a compositor transform) is animated, not the shadow (a repaint on every frame). */
+html[data-tv="1"][data-lite] :focus {
+  box-shadow: 0 0 0 6px var(--tv-ring-soft) !important;
+  transition: transform 130ms ease-out, outline-color 130ms ease-out;
+}
+
 html[data-tv="1"] *:hover {
   transform: none !important;
 }

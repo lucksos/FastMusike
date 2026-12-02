@@ -29,9 +29,7 @@ interface PlayerState {
   videoNote: "noClip" | null;
   /** Intrinsic width/height of the current video, so vertical videos get a vertical stage. */
   videoAspect: number;
-  position: number;
   duration: number;
-  buffered: number;
   volume: number;
   muted: boolean;
   shuffle: boolean;
@@ -105,6 +103,19 @@ function readSaved(): Partial<Saved> {
 const saved = readSaved();
 
 /**
+ * Where playback is, kept apart from the player store because it changes several times a second: only the few
+ * components that draw the time or a progress bar subscribe to it, instead of every track row on the page
+ * re-checking its selectors on each tick.
+ */
+interface Progress {
+  position: number;
+  buffered: number;
+}
+export const useProgress = create<Progress>(() => ({ position: saved.position ?? 0, buffered: 0 }));
+const progress = () => useProgress.getState();
+const setProgress = (p: Partial<Progress>) => useProgress.setState(p);
+
+/**
  * Songs from YouTube Music are "art tracks": audio with a still cover. In Video mode we play the
  * song's music video instead. Song id → video id, or null when YouTube has no clip for it.
  */
@@ -165,10 +176,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
         status: "loading",
         statusText: "findingClip",
         videoNote: null,
-        position: opts.startAt ?? 0,
         duration: track.duration,
-        buffered: 0,
       });
+      setProgress({ position: opts.startAt ?? 0, buffered: 0 });
       activeMedia()?.pause();
       setMetadata(track);
       void lookupClip(track).then(() => mine === token && load(index, opts));
@@ -195,10 +205,9 @@ export const usePlayer = create<PlayerState>((set, get) => {
       // Video may need a server-side download first (HD, or videos without a combined SD stream).
       statusText: kind === "video" ? (s.quality === "hd" ? "preparingHd" : "loadingVideo") : null,
       videoNote: noteFor(track),
-      position: pendingSeek,
       duration: track.duration,
-      buffered: 0,
     });
+    setProgress({ position: pendingSeek, buffered: 0 });
     media.volume = s.volume;
     media.muted = s.muted;
     const start = (src: string) => {
@@ -234,7 +243,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       toast(getT().player.radioContinuing(last.title));
       load(get().index + 1);
     } catch {
-      set({ status: "paused", statusText: null, position: 0 });
+      set({ status: "paused", statusText: null });
+      setProgress({ position: 0 });
     }
   }
 
@@ -264,7 +274,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (s.index < s.queue.length - 1) return load(s.index + 1);
     if (s.repeat === "all" && s.queue.length) return load(0);
     if (s.autoRadio) return void continueWithRadio();
-    set({ status: "paused", position: 0 });
+    set({ status: "paused" });
+    setProgress({ position: 0 });
   }
 
   /** Shows why a track can't play, then moves on (unless every track would fail the same way). */
@@ -292,7 +303,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const mine = token;
     const url = media.currentSrc || media.src;
     if (capabilities.retryOnError && retriedToken !== mine) {
-      const at = media.currentTime || get().position;
+      const at = media.currentTime || progress().position;
       load(get().index, { startAt: at, autoplay: true });
       retriedToken = token;
       return;
@@ -336,12 +347,17 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.addEventListener("timeupdate", () => {
       if (!isActive() || pendingSeek > 0) return;
-      if (Math.abs(media.currentTime - get().position) >= 0.2) set({ position: media.currentTime });
+      // With the screen off or the app in the background nothing is drawn: skip the re-renders and save the
+      // CPU for the audio. The position is caught up when the app comes back (see the visibilitychange below).
+      if (!document.hidden && Math.abs(media.currentTime - progress().position) >= 0.25) {
+        setProgress({ position: media.currentTime });
+      }
       syncSystemMedia(); // throttled on the other side
     });
     media.addEventListener("progress", () => {
-      if (!isActive() || !media.buffered.length) return;
-      set({ buffered: media.buffered.end(media.buffered.length - 1) });
+      if (!isActive() || !media.buffered.length || document.hidden) return;
+      const end = media.buffered.end(media.buffered.length - 1);
+      if (Math.abs(end - progress().buffered) >= 1) setProgress({ buffered: end });
     });
     media.addEventListener("seeked", () => isActive() && syncPositionState());
     media.addEventListener("ended", () => isActive() && onEnded());
@@ -357,10 +373,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
     set({ videoNote: noteFor(track) });
     if (!loaded || loaded.id !== track.id) return;
     const wasPlaying = s.status === "playing" || s.status === "loading";
-    if (needsClipLookup(track, s.preferVideo)) return load(s.index, { startAt: s.position, autoplay: wasPlaying });
+    const startAt = currentPosition();
+    if (needsClipLookup(track, s.preferVideo)) return load(s.index, { startAt, autoplay: wasPlaying });
     const kind = kindFor(track);
     if (loaded.kind === kind && (kind === "audio" || loaded.quality === s.quality)) return;
-    load(s.index, { startAt: s.position, autoplay: wasPlaying });
+    load(s.index, { startAt, autoplay: wasPlaying });
   };
 
   return {
@@ -372,9 +389,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     mediaKind: "audio",
     videoNote: null,
     videoAspect: 16 / 9,
-    position: saved.position ?? 0,
     duration: saved.queue?.[saved.index ?? 0]?.duration ?? 0,
-    buffered: 0,
     volume: saved.volume ?? 0.9,
     muted: saved.muted ?? false,
     shuffle: saved.shuffle ?? false,
@@ -442,7 +457,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
       else {
         activeMedia()?.pause();
         loaded = null;
-        set({ index: Math.max(0, queue.length - 1), status: queue.length ? "paused" : "idle", position: 0 });
+        set({ index: Math.max(0, queue.length - 1), status: queue.length ? "paused" : "idle" });
+        setProgress({ position: 0 });
       }
     },
 
@@ -475,7 +491,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
         loaded.kind !== kind ||
         (kind === "video" && loaded.quality !== s.quality) ||
         needsClipLookup(track, s.preferVideo);
-      if (stale || s.status === "error") return load(s.index, { startAt: s.position });
+      if (stale || s.status === "error") return load(s.index, { startAt: currentPosition() });
       const media = mediaFor(kind);
       if (media.paused) play(media);
       else media.pause();
@@ -490,13 +506,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     prev: () => {
       const s = get();
-      if (s.position > 3 || s.index === 0) return get().seek(0);
+      if (currentPosition() > 3 || s.index === 0) return get().seek(0);
       load(s.index - 1);
     },
 
     seek: (seconds) => {
       const t = Math.max(0, Math.min(seconds, get().duration || seconds));
-      set({ position: t });
+      setProgress({ position: t });
       const media = activeMedia();
       const track = get().queue[get().index];
       if (!media || !track || loaded?.id !== track.id || media.readyState === 0) {
@@ -561,17 +577,43 @@ audio.muted = videoEl.muted = usePlayer.getState().muted;
 
 export const selectCurrent = (s: PlayerState): Track | null => s.queue[s.index] ?? null;
 
+/** The element playing right now, if a track is loaded. */
+function activeMediaElement(): HTMLMediaElement | null {
+  return loaded ? mediaFor(loaded.kind) : null;
+}
+
+/** The live position: the media element's own clock (the store may lag while the app is in the background). */
+function currentPosition(): number {
+  const media = activeMediaElement();
+  const current = selectCurrent(usePlayer.getState());
+  if (media && loaded?.id === current?.id && pendingSeek === 0 && media.readyState > 0) return media.currentTime;
+  return progress().position;
+}
+
+/** The current position, for code outside React (keyboard shortcuts). */
+export const getPosition = () => currentPosition();
+
 /** Whether the track can be shown as video (art tracks are audio with a still image). */
 
 // Persistence: resume the same queue and position after a reload.
 
+// The queue can hold hundreds of tracks: it is only serialized again when it actually changed, and the save is
+// skipped altogether while nothing moved (a paused player used to rewrite the same text every 4 seconds).
+let queueJson = "";
+let queueRef: Track[] | null = null;
+let originalRef: Track[] | null = null;
+let lastSaved = "";
+
 function persist() {
   const s = usePlayer.getState();
-  const data: Saved = {
-    queue: s.queue.slice(0, 500),
-    original: s.original?.slice(0, 500) ?? null,
+  if (s.queue !== queueRef || s.original !== originalRef) {
+    queueRef = s.queue;
+    originalRef = s.original;
+    queueJson = JSON.stringify({ queue: s.queue.slice(0, 500), original: s.original?.slice(0, 500) ?? null });
+  }
+  const rest: Omit<Saved, "queue" | "original"> = {
     index: s.index,
-    position: s.position,
+    position: Math.floor(currentPosition()),
     volume: s.volume,
     muted: s.muted,
     shuffle: s.shuffle,
@@ -580,15 +622,28 @@ function persist() {
     quality: s.quality,
     autoRadio: s.autoRadio,
   };
+  // Same shape as before ({queue, original, ...rest}), so older saves keep loading.
+  const json = `${queueJson.slice(0, -1)},${JSON.stringify(rest).slice(1)}`;
+  if (json === lastSaved) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, json);
+    lastSaved = json;
   } catch {
     /* storage full or blocked */
   }
 }
 setInterval(persist, 4000);
 addEventListener("pagehide", persist);
-document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && persist());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") return persist();
+  // Back on screen: catch up with what played while the progress updates were paused.
+  const media = activeMediaElement();
+  if (!media || loaded?.id !== selectCurrent(usePlayer.getState())?.id || pendingSeek > 0 || media.readyState === 0) return;
+  setProgress({
+    position: media.currentTime,
+    buffered: media.buffered.length ? media.buffered.end(media.buffered.length - 1) : progress().buffered,
+  });
+});
 
 // Media Session: lock-screen, headset and notification controls.
 
@@ -613,7 +668,8 @@ function setMetadata(track: Track) {
  *  reporting a pause between tracks would let Android stop the app in the background. */
 function syncSystemMedia() {
   if (!systemMedia) return;
-  const { status, position, duration } = usePlayer.getState();
+  const { status, duration } = usePlayer.getState();
+  const position = currentPosition();
   systemMedia.setState({ playing: status === "playing" || status === "loading", position, duration });
 }
 
@@ -626,7 +682,8 @@ function syncPlaybackState() {
 
 function syncPositionState() {
   syncSystemMedia();
-  const { duration, position } = usePlayer.getState();
+  const { duration } = usePlayer.getState();
+  const position = currentPosition();
   if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
   if (!Number.isFinite(duration) || duration <= 0) return;
   try {
@@ -656,8 +713,8 @@ if ("mediaSession" in navigator) {
     ["previoustrack", () => p().prev()],
     ["nexttrack", () => p().next()],
     ["seekto", (d) => d.seekTime != null && p().seek(d.seekTime)],
-    ["seekbackward", (d) => p().seek(p().position - (d.seekOffset ?? 10))],
-    ["seekforward", (d) => p().seek(p().position + (d.seekOffset ?? 10))],
+    ["seekbackward", (d) => p().seek(currentPosition() - (d.seekOffset ?? 10))],
+    ["seekforward", (d) => p().seek(currentPosition() + (d.seekOffset ?? 10))],
   ];
   for (const [action, handler] of handlers) {
     try {

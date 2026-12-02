@@ -6,13 +6,14 @@ import {
   VideoCameraSlashIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useDragControls, useReducedMotionConfig as useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer, useStatusText } from "../player/player";
+import { useLite } from "../stores/appearance";
 import { useUi, type PanelTab } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, Scrubber, Transport } from "./Controls";
@@ -23,6 +24,7 @@ import { SLOT, VideoSlot } from "./Video";
 /** Artwork or the live video, with a soft ambient glow from the cover behind it. */
 function Stage({ track, slot, className }: { track: Track; slot: number; className?: string }) {
   const t = useT();
+  const lite = useLite();
   const showsVideo = usePlayer((s) => s.mediaKind === "video");
   const aspect = usePlayer((s) => s.videoAspect);
   // In Video mode on a song: say we're looking for its clip, or that it has none.
@@ -44,12 +46,14 @@ function Stage({ track, slot, className }: { track: Track; slot: number; classNa
   }
   return (
     <div className={cn("relative mx-auto aspect-square w-full", className)}>
-      <img
-        src={track.thumb}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-[8%] h-[84%] w-[84%] scale-110 rounded-full object-cover opacity-50 blur-3xl"
-      />
+      {!lite && (
+        <img
+          src={track.thumb}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-[8%] h-[84%] w-[84%] scale-110 rounded-full object-cover opacity-50 blur-3xl"
+        />
+      )}
       <Artwork
         src={track.art}
         fallback={track.thumb}
@@ -58,7 +62,7 @@ function Stage({ track, slot, className }: { track: Track; slot: number; classNa
         className="relative size-full rounded-[18px] shadow-[0_24px_60px_rgb(0_0_0/0.45)]"
       />
       {note && (
-        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-full bg-black/65 px-3 py-2 text-center text-[13px] font-medium text-white backdrop-blur-md">
+        <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-full bg-black/65 px-3 py-2 text-center text-[13px] font-medium text-white backdrop-blur-md lite:bg-black/80 lite:backdrop-blur-none">
           {note === "findingClip" ? (
             <MagnifyingGlassIcon size={16} className="shrink-0" />
           ) : (
@@ -230,6 +234,7 @@ export function PanelDrawer() {
 /** Full-screen Now Playing for phones. Drag down (or Back) to close. */
 export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const track = usePlayer(selectCurrent);
+  const lite = useLite();
   const reduce = useReducedMotion();
   const drag = useDragControls();
   const [view, setView] = useState<"player" | "queue">("player");
@@ -256,12 +261,15 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
           }}
           className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg md:hidden"
         >
-          <img
-            src={track.thumb}
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-1/2 w-full scale-125 object-cover opacity-25 blur-3xl"
-          />
+          {/* The blurred backdrop is the single most expensive thing to draw while the sheet slides: left out in light mode. */}
+          {!lite && (
+            <img
+              src={track.thumb}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-1/2 w-full scale-125 object-cover opacity-25 blur-3xl"
+            />
+          )}
           <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-bg/70 to-bg" />
 
           <div className="overlay-top relative flex flex-1 flex-col px-5">

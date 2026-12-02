@@ -29,6 +29,10 @@
         var a = JSON.parse(localStorage.getItem("musike:appearance") || "{}");
         if (a.compactSidebar === true) document.documentElement.dataset.rail = "compact";
         if (a.texture === false) document.documentElement.dataset.texture = "off";
+        // Light mode (see stores/appearance.ts): chosen in Settings, or automatic on a device known to be weak.
+        var low = localStorage.getItem("musike:low-end");
+        var weak = low ? low === "1" : navigator.deviceMemory !== undefined && navigator.deviceMemory <= 2;
+        if (a.performance === "lite" || (a.performance !== "full" && weak)) document.documentElement.dataset.lite = "1";
       } catch (e) {}
     </script>
   </head>

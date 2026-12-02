@@ -1,8 +1,16 @@
 import { create } from "zustand";
 import { accentCss, DEFAULT_ACCENT, isHex } from "../lib/accent";
 
+/**
+ * "lite" drops the effects that cost the most on a weak phone's GPU (frosted bars, blurred covers, the grain
+ * texture, slide-in animations); "auto" turns it on by itself on low-end devices.
+ */
+export type Performance = "auto" | "lite" | "full";
+const PERFORMANCE: Performance[] = ["auto", "lite", "full"];
+
 /** How the app looks and what it shows, per device. The Now Playing panel lives in the UI store (it has a button too). */
 export interface Appearance {
+  performance: Performance;
   accent: string;
   sidebarPlaylists: boolean;
   compactSidebar: boolean;
@@ -14,6 +22,7 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  performance: "auto",
   accent: DEFAULT_ACCENT,
   sidebarPlaylists: true,
   compactSidebar: false,
@@ -45,8 +54,9 @@ export function cleanAppearance(input: unknown): Appearance {
   const v = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const out: Appearance = { ...DEFAULT_APPEARANCE };
   if (isHex(v.accent)) out.accent = v.accent.toLowerCase();
+  if (PERFORMANCE.includes(v.performance as Performance)) out.performance = v.performance as Performance;
   for (const k of Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[]) {
-    if (k !== "accent" && typeof v[k] === "boolean") (out[k] as boolean) = v[k];
+    if (typeof DEFAULT_APPEARANCE[k] === "boolean" && typeof v[k] === "boolean") (out[k] as boolean) = v[k];
   }
   return out;
 }
@@ -58,6 +68,26 @@ function read(): Appearance {
     return { ...DEFAULT_APPEARANCE };
   }
 }
+
+// Whether this device is a weak one. The Android app asks the phone itself (RAM, cores, Android version) and keeps
+// the answer here, so the next launch can apply it before the first paint (index.html reads the same key).
+const LOW_END_KEY = "musike:low-end";
+
+function guessLowEnd(): boolean {
+  try {
+    const stored = localStorage.getItem(LOW_END_KEY);
+    if (stored === "1" || stored === "0") return stored === "1";
+  } catch {
+    /* private mode */
+  }
+  // Elsewhere, Chromium's rough memory figure (in GB) is the only hint there is.
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory;
+  return memory !== undefined && memory <= 2;
+}
+
+let lowEnd = guessLowEnd();
+
+export const isLite = (performance: Performance, low = lowEnd) => performance === "lite" || (performance === "auto" && low);
 
 /** Applies what CSS needs: the accent colours and two switches read by stylesheets (compact rail, texture). */
 function apply(a: Appearance) {
@@ -75,6 +105,8 @@ function apply(a: Appearance) {
   else delete root.dataset.rail;
   if (a.texture) delete root.dataset.texture;
   else root.dataset.texture = "off";
+  if (isLite(a.performance)) root.dataset.lite = "1";
+  else delete root.dataset.lite;
   try {
     localStorage.setItem(KEY, JSON.stringify(a));
     if (custom) localStorage.setItem(CSS_KEY, accentCss(a.accent));
@@ -85,6 +117,8 @@ function apply(a: Appearance) {
 }
 
 interface AppearanceState extends Appearance {
+  /** Whether the device was detected as a weak one (what "auto" follows). */
+  lowEnd: boolean;
   set: (patch: Partial<Appearance>) => void;
   reset: () => void;
 }
@@ -94,8 +128,9 @@ apply(initial);
 
 export const useAppearance = create<AppearanceState>((set, get) => ({
   ...initial,
+  lowEnd,
   set: (patch) => {
-    const { set: _s, reset: _r, ...current } = get();
+    const { set: _s, reset: _r, lowEnd: _l, ...current } = get();
     const next = cleanAppearance({ ...current, ...patch });
     apply(next);
     set(next);
@@ -108,6 +143,22 @@ export const useAppearance = create<AppearanceState>((set, get) => ({
 
 /** The current preferences without the store's functions (for backups). */
 export function currentAppearance(): Appearance {
-  const { set: _s, reset: _r, ...a } = useAppearance.getState();
+  const { set: _s, reset: _r, lowEnd: _l, ...a } = useAppearance.getState();
   return a;
 }
+
+/** What the device reported about itself (Android); remembered for the next launch. */
+export function setLowEnd(low: boolean) {
+  try {
+    localStorage.setItem(LOW_END_KEY, low ? "1" : "0");
+  } catch {
+    /* private mode */
+  }
+  if (low === lowEnd) return;
+  lowEnd = low;
+  useAppearance.setState({ lowEnd: low });
+  apply(currentAppearance());
+}
+
+/** Whether the light mode is on right now. */
+export const useLite = () => useAppearance((s) => isLite(s.performance, s.lowEnd));
