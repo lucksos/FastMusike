@@ -8,6 +8,9 @@
 # version installs over the previous one: MUSIKE_KEYSTORE_BASE64, MUSIKE_KEYSTORE_PASSWORD, MUSIKE_KEY_ALIAS,
 # MUSIKE_KEY_PASSWORD.
 #
+# Pushes that only touch the ignored paths below (or empty commits) don't build; "Run workflow" on the Actions page
+# builds on demand.
+#
 # When a build fails, the log is attached to a pre-release called "ci-log" (removed again by the next good build),
 # so it can be read without access to the Actions logs.
 name: Android (FastMusike)
