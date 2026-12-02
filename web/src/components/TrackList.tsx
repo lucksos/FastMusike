@@ -1,5 +1,6 @@
 import { ArrowCircleDownIcon, ClockIcon, DotsThreeIcon, HeartIcon, VideoCameraIcon } from "@phosphor-icons/react";
-import { memo, type MouseEvent } from "react";
+import { memo, useCallback, type MouseEvent } from "react";
+import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
@@ -14,7 +15,8 @@ import { Equalizer } from "./Brand";
 interface RowProps {
   track: Track;
   position: number;
-  onPlay: () => void;
+  /** Plays the list from this row's position (one stable function for every row, so rows stay memoized). */
+  onPlay: (position: number) => void;
   playlistId?: string;
   showAlbum: boolean;
 }
@@ -41,8 +43,8 @@ const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, s
       onContextMenu={menuAt}
       className={cn(
         "group relative grid items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-surface-2 md:px-3",
-        // Long lists (playlists, genres) in light mode: rows off screen are skipped until scrolled near (56px tall).
-        "lite:[contain-intrinsic-size:auto_56px] lite:[content-visibility:auto]",
+        // Rows off screen are skipped (layout, paint) until scrolled near; each is 56px tall.
+        "[contain-intrinsic-size:auto_56px] [content-visibility:auto]",
         showAlbum
           ? "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto] lg:grid-cols-[28px_auto_minmax(0,1.4fr)_minmax(0,1fr)_auto_auto]"
           : "grid-cols-[auto_1fr_auto] md:grid-cols-[28px_auto_1fr_auto_auto]",
@@ -50,7 +52,7 @@ const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, s
     >
       <button
         type="button"
-        onClick={onPlay}
+        onClick={() => onPlay(position)}
         aria-label={t.common.playX(track.title)}
         className="absolute inset-0 rounded-xl focus-visible:outline-offset-[-2px]"
       />
@@ -126,6 +128,8 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
   const showAlbum = useAppearance((s) => s.albumColumn) && albumWanted;
+  const play = useCallback((i: number) => playList(context ?? tracks, i), [playList, context, tracks]);
+  const shown = useProgressive(tracks.length);
   return (
     <div>
       {header && (
@@ -148,16 +152,10 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
         </div>
       )}
       <ul className="flex flex-col">
-        {tracks.map((t, i) => (
-          <TrackRow
-            key={`${t.id}-${i}`}
-            track={t}
-            position={i}
-            playlistId={playlistId}
-            showAlbum={showAlbum}
-            onPlay={() => playList(context ?? tracks, i)}
-          />
+        {tracks.slice(0, shown).map((t, i) => (
+          <TrackRow key={`${t.id}-${i}`} track={t} position={i} playlistId={playlistId} showAlbum={showAlbum} onPlay={play} />
         ))}
+        {shown < tracks.length && <li aria-hidden="true" style={{ height: pendingHeight(tracks.length, shown) }} />}
       </ul>
     </div>
   );

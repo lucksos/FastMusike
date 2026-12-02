@@ -1,5 +1,6 @@
 import { CheckIcon, HeartIcon, PlayIcon, PlaylistIcon, VideoCameraIcon } from "@phosphor-icons/react";
-import { useState, type ReactNode } from "react";
+import { memo, useCallback, useState, type ReactNode } from "react";
+import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
@@ -210,6 +211,35 @@ export function SelectableRow({
   );
 }
 
+/** One row of SelectableTrackList, memoized: tapping one checkbox re-renders that row, not the whole list. */
+const ListRow = memo(function ListRow({
+  track,
+  index,
+  numbered,
+  selected,
+  onToggle,
+  onPlay,
+}: {
+  track: Track;
+  index: number;
+  numbered?: boolean;
+  selected: boolean;
+  onToggle: (id: string) => void;
+  onPlay: (index: number) => void;
+}) {
+  return (
+    <li className="[contain-intrinsic-size:auto_56px] [content-visibility:auto]">
+      <SelectableRow
+        track={track}
+        position={numbered ? index + 1 : undefined}
+        selected={selected}
+        onToggle={() => onToggle(track.id)}
+        onPlay={() => onPlay(index)}
+      />
+    </li>
+  );
+});
+
 /** A plain list of tracks to pick from, with its own selection bar. Remount (via `key`) to reset the selection. */
 export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; numbered?: boolean }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -218,12 +248,17 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
   const allSelected = tracks.length > 0 && chosen.length === tracks.length;
   const t = useT();
 
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const toggle = useCallback(
+    (id: string) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const play = useCallback((i: number) => playList(tracks, i), [playList, tracks]);
+  const shown = useProgressive(tracks.length);
 
   return (
     <>
@@ -235,17 +270,10 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
         label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
       />
       <ul className="mt-2 flex flex-col px-2 md:px-3">
-        {tracks.map((t, i) => (
-          <li key={t.id}>
-            <SelectableRow
-              track={t}
-              position={numbered ? i + 1 : undefined}
-              selected={selected.has(t.id)}
-              onToggle={() => toggle(t.id)}
-              onPlay={() => playList(tracks, i)}
-            />
-          </li>
+        {tracks.slice(0, shown).map((t, i) => (
+          <ListRow key={t.id} track={t} index={i} numbered={numbered} selected={selected.has(t.id)} onToggle={toggle} onPlay={play} />
         ))}
+        {shown < tracks.length && <li aria-hidden="true" style={{ height: pendingHeight(tracks.length, shown) }} />}
       </ul>
     </>
   );

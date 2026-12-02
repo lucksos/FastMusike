@@ -8,7 +8,7 @@ import {
   ShuffleIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Cover, type CoverKind } from "../components/Cover";
 import { NamePlaylistDialog } from "../components/Dialogs";
@@ -32,7 +32,13 @@ interface Props {
 export default function Collection({ kind }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const lib = useLibrary();
+  // Only what this page shows: subscribing to the whole library re-rendered a 200-song list on every play
+  // (the history changes each time a song starts).
+  const playlist = useLibrary((s) => (kind === "playlist" ? s.playlists.find((p) => p.id === id) : undefined));
+  const source = useLibrary((s) => (kind === "favorites" ? s.favorites : kind === "history" ? s.history : null));
+  const libStatus = useLibrary((s) => s.status);
+  const renamePlaylist = useLibrary((s) => s.renamePlaylist);
+  const deletePlaylist = useLibrary((s) => s.deletePlaylist);
   const playList = usePlayer((s) => s.playList);
   const toggle = usePlayer((s) => s.toggle);
   const queue = usePlayer((s) => s.queue);
@@ -47,17 +53,16 @@ export default function Collection({ kind }: Props) {
   const offlineCurrent = useOffline((s) => s.current);
   const t = useT();
 
-  const playlist = kind === "playlist" ? lib.playlists.find((p) => p.id === id) : undefined;
-  const tracks: Track[] =
-    kind === "favorites"
-      ? lib.favorites
-      : kind === "history"
-        ? lib.history
-        : kind === "offline"
-          ? Object.values(offlineEntries)
-              .sort((a, b) => b.at - a.at)
-              .map((e) => e.track)
-          : (playlist?.tracks ?? []);
+  const tracks: Track[] = useMemo(
+    () =>
+      source ??
+      (kind === "offline"
+        ? Object.values(offlineEntries)
+            .sort((a, b) => b.at - a.at)
+            .map((e) => e.track)
+        : (playlist?.tracks ?? [])),
+    [source, kind, offlineEntries, playlist],
+  );
   const name =
     kind === "favorites"
       ? t.nav.favorites
@@ -82,7 +87,7 @@ export default function Collection({ kind }: Props) {
   const allDownloaded = tracks.length > 0 && downloadedHere.length === new Set(tracks.map((x) => x.id)).size;
 
   if (kind === "playlist" && !playlist) {
-    if (lib.status !== "ready") return <PageHeader />;
+    if (libStatus !== "ready") return <PageHeader />;
     return (
       <>
         <PageHeader />
@@ -102,7 +107,7 @@ export default function Collection({ kind }: Props) {
 
   const total = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
   // The queue holds exactly these tracks, so this collection is the current playback context.
-  const isThisPlaying = tracks.length > 0 && queue.length === tracks.length && queue.every((t) => tracks.some((x) => x.id === t.id));
+  const isThisPlaying = sameTracks(tracks, queue);
   const playing = isThisPlaying && (status === "playing" || status === "loading");
 
   return (
@@ -247,7 +252,7 @@ export default function Collection({ kind }: Props) {
             action={t.collection.save}
             onClose={() => setRenaming(false)}
             onSubmit={(n) => {
-              void lib.renamePlaylist(playlist.id, n);
+              void renamePlaylist(playlist.id, n);
               setRenaming(false);
             }}
           />
@@ -264,7 +269,7 @@ export default function Collection({ kind }: Props) {
                 type="button"
                 onClick={() => {
                   setConfirmDelete(false);
-                  void lib.deletePlaylist(playlist.id);
+                  void deletePlaylist(playlist.id);
                   navigate(paths.library);
                 }}
                 className="h-11 rounded-full bg-danger px-6 text-sm font-semibold text-white"
@@ -328,4 +333,11 @@ function DownloadButton({
       <ArrowCircleDownIcon size={26} weight={all ? "fill" : "regular"} />
     </IconButton>
   );
+}
+
+/** Whether the queue holds exactly these tracks (a Set: 200 × 200 comparisons added up on a slow phone). */
+function sameTracks(tracks: Track[], queue: Track[]): boolean {
+  if (!tracks.length || queue.length !== tracks.length) return false;
+  const ids = new Set(tracks.map((x) => x.id));
+  return queue.every((x) => ids.has(x.id));
 }
