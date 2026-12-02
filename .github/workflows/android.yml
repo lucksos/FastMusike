@@ -1,0 +1,112 @@
+# FastMusike: builds the Android app on every push to main and publishes it as a GitHub Release
+# (tag fast-<version>, e.g. fast-1.5.1-fast.7). The app's updater (Settings > Updates) installs the newest one.
+#
+# Only Android is built here; release.yml (all platforms, Musike's own v* tags) is left as it was upstream.
+# The whole project is still type-checked and the web app built, since the web code is shared by every platform.
+#
+# Needs four repository secrets (Settings > Secrets and variables > Actions), the same key for every build so each
+# version installs over the previous one: MUSIKE_KEYSTORE_BASE64, MUSIKE_KEYSTORE_PASSWORD, MUSIKE_KEY_ALIAS,
+# MUSIKE_KEY_PASSWORD.
+#
+# When a build fails, the log is attached to a pre-release called "ci-log" (removed again by the next good build),
+# so it can be read without access to the Actions logs.
+name: Android (FastMusike)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "desktop/**"
+      - "mobile/ios/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      LOG: ${{ github.workspace }}/../build.log
+      GH_TOKEN: ${{ github.token }}
+      FAST_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: |
+          set -o pipefail
+          pnpm install --frozen-lockfile 2>&1 | tee -a "$LOG"
+
+      - name: Type-check everything and build the web app
+        run: |
+          set -o pipefail
+          { pnpm -r typecheck && pnpm --filter @musike/web build; } 2>&1 | tee -a "$LOG"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUSIKE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "MUSIKE_KEYSTORE_BASE64 is not set: add the signing secrets before building." | tee -a "$LOG"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fastmusike-release.jks"
+          echo "MUSIKE_KEYSTORE=$RUNNER_TEMP/fastmusike-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        env:
+          MUSIKE_KEYSTORE_PASSWORD: ${{ secrets.MUSIKE_KEYSTORE_PASSWORD }}
+          MUSIKE_KEY_ALIAS: ${{ secrets.MUSIKE_KEY_ALIAS }}
+          MUSIKE_KEY_PASSWORD: ${{ secrets.MUSIKE_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          pnpm --filter @musike/mobile apk 2>&1 | tee -a "$LOG"
+          apk=$(ls release/*-Android.apk 2>/dev/null | head -1)
+          if [ -z "$apk" ]; then
+            { echo "No signed APK was produced:"; ls -l release; } | tee -a "$LOG"
+            exit 1
+          fi
+          base=$(node -p "require('./mobile/package.json').version")
+          version="${base}-fast.${FAST_BUILD}"
+          mv "$apk" "release/FastMusike-${version}.apk"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        run: |
+          {
+            echo "FastMusike ${VERSION} (Android)."
+            echo
+            echo "Commit: ${GITHUB_SHA::7}"
+            echo
+            git log -1 --format=%B
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "fast-${VERSION}" "release/FastMusike-${VERSION}.apk" \
+            --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
+
+      - name: Keep the failure log
+        if: failure()
+        run: |
+          [ -f "$LOG" ] || echo "No log was written." > "$LOG"
+          tail -n 400 "$LOG" > "$RUNNER_TEMP/build-log.txt"
+          gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
+          gh release create ci-log "$RUNNER_TEMP/build-log.txt" --prerelease --target "$GITHUB_SHA" \
+            --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The log is attached."

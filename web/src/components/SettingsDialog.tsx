@@ -18,6 +18,7 @@ import { useUi } from "../stores/ui";
 import { BackupSection } from "./BackupSection";
 import { AccentPicker, LayoutSection } from "./CustomizeSection";
 import { Modal } from "./Modal";
+import { UpdateSection } from "./UpdateSection";
 
 function Segmented<T extends string>({
   label,
@@ -156,6 +157,8 @@ export function SettingsDialog() {
             options={LANGUAGES.map(({ id, name }): [Lang, ReactNode] => [id, <span lang={id}>{name}</span>])}
           />
         </section>
+
+        <UpdateSection />
 
         <section className="flex flex-col gap-2">
           <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-3">

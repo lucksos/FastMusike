@@ -3,6 +3,11 @@ apply plugin: 'com.android.application'
 // One version for the whole app: mobile/package.json (1.3.0 becomes versionCode 10300).
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def versionParts = appVersion.tokenize('.').collect { it.find(/\d+/).toInteger() }
+// FastMusike: each build from GitHub Actions gets its own number (FAST_BUILD = the workflow's run number), so every
+// release installs over the previous one even while Musike's own version (1.5.1…) stays the same.
+// 1.5.1 build 7 → versionName "1.5.1-fast.7", versionCode 105010007. Local builds are number 0.
+def fastBuild = (System.getenv('FAST_BUILD') ?: '0').toInteger()
+def baseCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
 // Release signing, kept out of the repository: android/keystore.properties locally, environment variables in CI.
 // Without either, the release APK is built unsigned.
@@ -16,11 +21,12 @@ android {
     namespace = "app.musike.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.musike.android"
+        // Its own id, so FastMusike installs next to the original Musike instead of replacing it.
+        applicationId "app.fastmusike.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
-        versionName appVersion
+        versionCode baseCode * 10000 + fastBuild
+        versionName "${appVersion}-fast.${fastBuild}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

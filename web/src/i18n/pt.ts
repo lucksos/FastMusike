@@ -435,4 +435,20 @@ export const pt: Messages = {
     ytdlpMissing: "O yt-dlp não foi encontrado. Sem ele nenhuma música toca.",
     ytdlpUpdate: (version) => `Nova versão do yt-dlp disponível (${version})`,
   },
+
+  updates: {
+    title: "Atualizações",
+    installed: (version) => `Versão instalada: ${version}`,
+    check: "Procurar atualização",
+    checking: "Procurando",
+    upToDate: "Esta é a versão mais recente.",
+    available: (version) => `Nova versão disponível: ${version}`,
+    install: "Baixar e instalar",
+    downloading: (percent) => `Baixando ${percent}%`,
+    opening: "Abrindo o instalador",
+    needsPermission: "Na tela que abriu, permita que o FastMusike instale apps e depois toque em Baixar e instalar de novo.",
+    failed: "Não foi possível atualizar. Confira a conexão e tente de novo.",
+    toast: (version) => `FastMusike ${version} disponível`,
+    whatsNew: "Novidades",
+  },
 };

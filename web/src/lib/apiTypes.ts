@@ -65,6 +65,27 @@ export interface SystemMedia {
   onAction(handler: (action: "play" | "pause" | "next" | "previous" | "seek", position?: number) => void): void;
 }
 
+/** A newer build of the app, published as a GitHub Release (FastMusike's Android app). */
+export interface UpdateInfo {
+  version: string;
+  /** Android versionCode: what decides whether it is newer. */
+  code: number;
+  notes: string;
+  url: string;
+  size: number;
+}
+
+/** Updates the installed app from GitHub Releases (FastMusike on Android only). */
+export interface Updater {
+  installed(): Promise<{ version: string; code: number }>;
+  /** The newest release if it is newer than what is installed, otherwise null. */
+  check(): Promise<UpdateInfo | null>;
+  /** Downloads the APK; resolves with its path on the phone. */
+  download(info: UpdateInfo, onProgress: (fraction: number) => void): Promise<string>;
+  /** Hands the APK to Android's installer; `needsPermission` when the user must first allow installs from the app. */
+  install(path: string): Promise<{ needsPermission: boolean }>;
+}
+
 export interface MusikeApi {
   search(q: string, type: "song" | "video", signal?: AbortSignal): Promise<Track[]>;
   suggest(q: string, signal?: AbortSignal): Promise<string[]>;

@@ -9,6 +9,7 @@ import {
   type SystemInfo,
   type SystemJob,
   type SystemMedia,
+  type Updater,
 } from "./apiTypes";
 import type { AlbumCard, AlbumPage, ArtistPage, Genre, GenreArtist, GenrePage, Library, Playlist, Track } from "./types";
 
@@ -97,6 +98,9 @@ export async function saveFile(name: string, text: string) {
 
 /** Only the Android app needs its own bridge to the system's media controls. */
 export const systemMedia: SystemMedia | null = null;
+
+/** Only the Android app (FastMusike) updates itself; the server and desktop builds update the usual way. */
+export const updater: Updater | null = null;
 
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */
 export const capabilities = { video: true, engineSettings: true, retryOnError: false };

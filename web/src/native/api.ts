@@ -132,4 +132,6 @@ export async function saveFile(name: string, text: string) {
 
 export const systemMedia = media;
 
+export { updater } from "./updater";
+
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

@@ -441,6 +441,22 @@ export const en = {
     ytdlpMissing: "yt-dlp wasn't found. No song plays without it.",
     ytdlpUpdate: (version: string) => `New yt-dlp version available (${version})`,
   },
+
+  updates: {
+    title: "Updates",
+    installed: (version: string) => `Installed version: ${version}`,
+    check: "Check for updates",
+    checking: "Checking",
+    upToDate: "This is the latest version.",
+    available: (version: string) => `New version available: ${version}`,
+    install: "Download and install",
+    downloading: (percent: number) => `Downloading ${percent}%`,
+    opening: "Opening the installer",
+    needsPermission: "Allow FastMusike to install apps on the screen that just opened, then tap Download and install again.",
+    failed: "The update couldn't be done. Check your connection and try again.",
+    toast: (version: string) => `FastMusike ${version} is available`,
+    whatsNew: "What's new",
+  },
 };
 
 export type Messages = typeof en;

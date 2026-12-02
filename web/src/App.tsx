@@ -20,6 +20,7 @@ import { legacyRedirect, NOW_PLAYING_HASH, paths } from "./lib/routes";
 import { usePlayer } from "./player/player";
 import { useLibrary } from "./stores/library";
 import { openSettings, useSystem } from "./stores/system";
+import { checkForUpdatesLater } from "./stores/update";
 import { toast, useUi } from "./stores/ui";
 import Album from "./views/Album";
 import Artist from "./views/Artist";
@@ -49,6 +50,9 @@ export default function App() {
   useEffect(() => {
     void loadLibrary();
   }, [loadLibrary]);
+
+  // FastMusike (Android): look for a newer build now and then; no-op on other platforms.
+  useEffect(() => checkForUpdatesLater(), []);
 
   // Check yt-dlp shortly after start and say so once if something needs doing (not on Android: no yt-dlp there).
   useEffect(() => {
