@@ -20,6 +20,8 @@ import { legacyRedirect, NOW_PLAYING_HASH, paths } from "./lib/routes";
 import { usePlayer } from "./player/player";
 import { useLibrary } from "./stores/library";
 import { openSettings, useSystem } from "./stores/system";
+import { startDriveBackups } from "./stores/drive";
+import { useOffline } from "./stores/offline";
 import { checkForUpdatesLater } from "./stores/update";
 import { toast, useUi } from "./stores/ui";
 import Album from "./views/Album";
@@ -53,6 +55,12 @@ export default function App() {
 
   // FastMusike (Android): look for a newer build now and then; no-op on other platforms.
   useEffect(() => checkForUpdatesLater(), []);
+
+  // FastMusike (Android): offline songs (resumes pending downloads) and the automatic Drive backup.
+  useEffect(() => {
+    void useOffline.getState().init();
+    return startDriveBackups();
+  }, []);
 
   // Check yt-dlp shortly after start and say so once if something needs doing (not on Android: no yt-dlp there).
   useEffect(() => {
@@ -135,6 +143,7 @@ export default function App() {
               <Route path={paths.library} element={<Library />} />
               <Route path={paths.favorites} element={<Collection kind="favorites" />} />
               <Route path={paths.history} element={<Collection kind="history" />} />
+              <Route path={paths.offline} element={<Collection kind="offline" />} />
               <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
               <Route path="*" element={<Home />} />
             </Routes>

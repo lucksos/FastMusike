@@ -1,4 +1,4 @@
-import { ClockIcon, DotsThreeIcon, HeartIcon, VideoCameraIcon } from "@phosphor-icons/react";
+import { ArrowCircleDownIcon, ClockIcon, DotsThreeIcon, HeartIcon, VideoCameraIcon } from "@phosphor-icons/react";
 import { memo, type MouseEvent } from "react";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
@@ -6,6 +6,7 @@ import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
 import { useAppearance } from "../stores/appearance";
 import { favoriteIds, useLibrary } from "../stores/library";
+import { useOffline } from "../stores/offline";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
@@ -22,6 +23,7 @@ const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, s
   const isCurrent = usePlayer((s) => selectCurrent(s)?.id === track.id);
   const isPlaying = usePlayer((s) => s.status === "playing" || s.status === "loading");
   const isFavorite = useLibrary((s) => favoriteIds(s.favorites).has(track.id));
+  const isOffline = useOffline((s) => !!s.entries[track.id]);
   const toggleFavorite = useLibrary((s) => s.toggleFavorite);
   const openMenu = useUi((s) => s.openMenu);
   const t = useT();
@@ -71,6 +73,7 @@ const TrackRow = memo(function TrackRow({ track, position, onPlay, playlistId, s
           {track.title}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-fg-2">
+          {isOffline && <ArrowCircleDownIcon size={14} weight="fill" className="shrink-0 text-accent-text" aria-label={t.offline.downloaded} />}
           {track.kind === "video" && <VideoCameraIcon size={13} className="shrink-0 text-fg-3" aria-label={t.common.video} />}
           <span className="truncate">{track.artist || t.common.youtube}</span>
         </p>

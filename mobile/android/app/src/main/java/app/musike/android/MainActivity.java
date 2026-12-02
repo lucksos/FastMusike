@@ -13,9 +13,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MusikePlaybackPlugin.class);
         registerPlugin(MusikeDevicePlugin.class);
         registerPlugin(MusikeUpdaterPlugin.class);
+        registerPlugin(MusikeFilesPlugin.class);
+        registerPlugin(MusikeGooglePlugin.class);
         super.onCreate(savedInstanceState);
         // Draw behind the status and navigation bars on every Android version; the page pads itself
         // (env(safe-area-inset-*)) and the SystemBars plugin keeps the icons readable for the theme.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+        // Songs kept for offline listening are served to the player with byte ranges (see OfflineWebViewClient).
+        getBridge().setWebViewClient(new OfflineWebViewClient(getBridge()));
     }
 }

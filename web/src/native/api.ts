@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
@@ -7,6 +8,9 @@ import { getLang, getT } from "../i18n";
 import { ApiError, type MusikeApi, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
+import { androidDrive } from "./drive";
+import { Files, offlineUrl } from "./files";
+import { localPath, makeOffline } from "./offline";
 import { nativeStorage } from "./storage";
 
 /** The YouTube side (youtubei.js and the code that uses it), fetched on first use: see native/youtube.ts. */
@@ -23,6 +27,8 @@ else setTimeout(() => void yt(), 1200);
 export * from "../lib/apiTypes";
 
 library.useLibraryStorage(nativeStorage);
+
+const android = Capacitor.getPlatform() === "android";
 
 const fail = (status: number, key: MsgKey) => new ApiError(status, tr(getLang(), msg(key)));
 
@@ -85,6 +91,8 @@ export const api: MusikeApi = {
   prepare: (id, signal) =>
     call(async () => {
       if (!VIDEO_ID.test(id)) throw fail(400, "invalidVideoId");
+      // Kept on the phone: nothing to warm up.
+      if (await localPath(id)) return { id, title: "", duration: 0, hasSdVideo: false };
       const r = await (await yt()).resolveAudio(id);
       return { id, title: r.title, duration: r.duration, hasSdVideo: false };
     }, signal),
@@ -114,24 +122,38 @@ export const api: MusikeApi = {
 };
 
 /** On the phone, the media element plays YouTube's stream directly: resolved here, no proxy needed. */
-export const streamSource = (id: string): Promise<string> =>
-  yt()
-    .then((y) => y.resolveAudio(id))
-    .then((r) => r.url);
+export const streamSource = async (id: string): Promise<string> => {
+  // A song kept for offline listening plays from the phone, with or without a connection.
+  const local = await localPath(id);
+  if (local) return offlineUrl(local);
+  return (await (await yt()).resolveAudio(id)).url;
+};
 
 export async function explainStreamError(url: string): Promise<{ message: string }> {
+  if (url.includes("/_fastmusike_offline_/")) return { message: getT().player.streamFailed };
   (await yt()).forgetUrl(url);
   return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
 }
 
-/** Backups are shared through Android's share sheet (save to Files, Drive, send to the computer…). */
-export async function saveFile(name: string, text: string) {
+/** Backups: Android's "Save as" (any folder, the SD card, a cloud drive's own picker); the share sheet on iOS. */
+export async function saveFile(name: string, text: string): Promise<boolean> {
+  if (android) return (await Files.saveAs({ name, text, mime: "application/json" })).saved;
   const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
   await Share.share({ title: name, files: [uri] });
+  return true;
 }
 
 export const systemMedia = media;
 
 export { updater } from "./updater";
+
+/** Offline songs and the Drive backup: FastMusike on Android. */
+export const offline = android
+  ? makeOffline(
+      async (id) => (await yt()).resolveAudio(id),
+      (url) => void yt().then((y) => y.forgetUrl(url)),
+    )
+  : null;
+export const drive = android ? androidDrive : null;
 
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

@@ -48,8 +48,8 @@ export async function createBackup(): Promise<Backup> {
   };
 }
 
-/** Saves the backup as a file: a download in browsers, "Save as" on desktop, the share sheet on Android. */
-export function downloadBackup(backup: Backup): Promise<void> {
+/** Saves the backup as a file: a download in browsers, "Save as" on desktop and Android. False when cancelled. */
+export function downloadBackup(backup: Backup): Promise<boolean> {
   return saveFile(`musike-backup-${backup.exportedAt.slice(0, 10)}.musike.json`, JSON.stringify(backup, null, 2));
 }
 

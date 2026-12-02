@@ -1,4 +1,5 @@
 import {
+  ArrowCircleDownIcon,
   ArrowSquareOutIcon,
   HeartIcon,
   ListPlusIcon,
@@ -16,6 +17,7 @@ import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { usePlayer } from "../player/player";
 import { favoriteIds, useLibrary } from "../stores/library";
+import { useOffline } from "../stores/offline";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 
@@ -42,6 +44,8 @@ export function TrackMenu() {
   const close = useUi((s) => s.closeMenu);
   const openAddToPlaylist = useUi((s) => s.openAddToPlaylist);
   const isFavorite = useLibrary((s) => (menu ? favoriteIds(s.favorites).has(menu.track.id) : false));
+  const offlineOn = useOffline((s) => s.available);
+  const isOffline = useOffline((s) => (menu ? !!s.entries[menu.track.id] : false));
   const isMd = useMediaQuery(MD);
   const box = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -96,6 +100,16 @@ export function TrackMenu() {
       <Item icon={<PlaylistIcon size={18} />} onClick={() => openAddToPlaylist([menu.track])}>
         {t.trackMenu.addToPlaylist}
       </Item>
+      {offlineOn && (
+        <Item
+          icon={<ArrowCircleDownIcon size={18} weight={isOffline ? "fill" : "regular"} className={isOffline ? "text-accent-text" : ""} />}
+          onClick={run(() =>
+            isOffline ? void useOffline.getState().remove([menu.track.id]) : useOffline.getState().download([menu.track]),
+          )}
+        >
+          {isOffline ? t.offline.remove : t.offline.download}
+        </Item>
+      )}
       {menu.playlistId && (
         <Item
           danger

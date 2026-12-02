@@ -65,6 +65,55 @@ export interface SystemMedia {
   onAction(handler: (action: "play" | "pause" | "next" | "previous" | "seek", position?: number) => void): void;
 }
 
+/** A song kept on the device for offline listening (FastMusike on Android). */
+export interface OfflineEntry {
+  track: Track;
+  path: string;
+  size: number;
+  /** Storage it lives on: 0 = internal, 1+ = SD card. */
+  volume: number;
+  /** When it was saved (ms). */
+  at: number;
+}
+
+export interface OfflineVolume {
+  index: number;
+  removable: boolean;
+  free: number;
+  total: number;
+}
+
+/** Offline songs: downloads to the app's own folder on the internal storage or the SD card. */
+export interface OfflineBackend {
+  /** Loads the saved list, dropping songs whose files are gone (an SD card taken out keeps them, unavailable). */
+  load(): Promise<OfflineEntry[]>;
+  volumes(): Promise<OfflineVolume[]>;
+  download(track: Track, volume: number, onProgress: (fraction: number) => void): Promise<OfflineEntry>;
+  cancel(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Moves a song to another storage. */
+  move(id: string, volume: number): Promise<OfflineEntry>;
+}
+
+/** A backup kept in the hidden app folder of the user's Google Drive. */
+export interface DriveBackup {
+  id: string;
+  name: string;
+  modifiedTime: string;
+  size: number;
+}
+
+/** Backups in Google Drive's app data folder (FastMusike on Android). */
+export interface DriveBackend {
+  /** Connects the Google account (shows Google's consent screen when `interactive`). */
+  connect(interactive: boolean): Promise<void>;
+  disconnect(): Promise<void>;
+  list(): Promise<DriveBackup[]>;
+  upload(name: string, json: string): Promise<DriveBackup>;
+  download(id: string): Promise<string>;
+  remove(id: string): Promise<void>;
+}
+
 /** A newer build of the app, published as a GitHub Release (FastMusike's Android app). */
 export interface UpdateInfo {
   version: string;

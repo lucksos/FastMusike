@@ -1,5 +1,6 @@
 import { ArrowsMergeIcon, DownloadSimpleIcon, SwapIcon, UploadSimpleIcon } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { createBackup, downloadBackup, readBackup, restoreBackup, summarize, type Backup } from "../lib/backup";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
@@ -7,21 +8,32 @@ import { toast } from "../stores/ui";
 
 type Mode = "merge" | "replace";
 
+/** The backup waiting for "how to import" (from a file, or from Google Drive: see DriveSection). */
+const usePendingImport = create<{ pending: { backup: Backup; file: string } | null }>(() => ({ pending: null }));
+export const offerImport = (backup: Backup, file: string) => usePendingImport.setState({ pending: { backup, file } });
+const setPending = (pending: { backup: Backup; file: string } | null) => usePendingImport.setState({ pending });
+
 /** Export the library to a file and import it in any other Musike (web, desktop, another computer). */
 export function BackupSection() {
   const input = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<{ backup: Backup; file: string } | null>(null);
+  const pending = usePendingImport((s) => s.pending);
   const [mode, setMode] = useState<Mode>("merge");
   const [withSettings, setWithSettings] = useState(true);
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const t = useT();
 
+  // A new backup to import (picked here or restored from Drive) starts from the safe choice.
+  useEffect(() => {
+    setMode("merge");
+    setConfirmReplace(false);
+  }, [pending]);
+
   const onExport = async () => {
     setBusy("export");
     try {
       const backup = await createBackup();
-      await downloadBackup(backup);
+      if (!(await downloadBackup(backup))) return; // closed the "Save as" screen
       const s = summarize(backup);
       toast(t.backup.created(s.playlists, s.favorites));
     } catch (e) {

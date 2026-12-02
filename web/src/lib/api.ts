@@ -8,6 +8,8 @@ import {
   type Prepared,
   type SystemInfo,
   type SystemJob,
+  type DriveBackend,
+  type OfflineBackend,
   type SystemMedia,
   type Updater,
 } from "./apiTypes";
@@ -86,14 +88,16 @@ export const api: MusikeApi = {
 export const streamSource = (id: string, kind: "audio" | "video", quality: "sd" | "hd"): string | Promise<string> =>
   kind === "audio" ? `/api/stream/${id}/audio` : `/api/stream/${id}/video?q=${quality}`;
 
-/** Saves a text file the way this platform does it: a browser download (the desktop app shows "Save as"). */
-export async function saveFile(name: string, text: string) {
+/** Saves a text file the way this platform does it: a browser download (the desktop app shows "Save as").
+ *  Resolves false when the user cancelled (only possible where a dialog is shown). */
+export async function saveFile(name: string, text: string): Promise<boolean> {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
 }
 
 /** Only the Android app needs its own bridge to the system's media controls. */
@@ -101,6 +105,10 @@ export const systemMedia: SystemMedia | null = null;
 
 /** Only the Android app (FastMusike) updates itself; the server and desktop builds update the usual way. */
 export const updater: Updater | null = null;
+
+/** Offline songs and the Google Drive backup exist only in the Android app (FastMusike). */
+export const offline: OfflineBackend | null = null;
+export const drive: DriveBackend | null = null;
 
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */
 export const capabilities = { video: true, engineSettings: true, retryOnError: false };

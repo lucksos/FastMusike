@@ -18,6 +18,8 @@ import { useUi } from "../stores/ui";
 import { BackupSection } from "./BackupSection";
 import { AccentPicker, LayoutSection } from "./CustomizeSection";
 import { Modal } from "./Modal";
+import { DriveSection } from "./DriveSection";
+import { OfflineSection } from "./OfflineSection";
 import { UpdateSection } from "./UpdateSection";
 
 function Segmented<T extends string>({
@@ -177,7 +179,11 @@ export function SettingsDialog() {
           <p className="px-1 text-xs text-fg-2">{t.settings.perfBody(performance, lowEnd)}</p>
         </section>
 
+        <OfflineSection />
+
         <LayoutSection />
+
+        <DriveSection />
 
         <BackupSection />
 

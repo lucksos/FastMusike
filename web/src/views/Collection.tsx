@@ -1,4 +1,13 @@
-import { DotsThreeIcon, MagnifyingGlassIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ShuffleIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ArrowCircleDownIcon,
+  DotsThreeIcon,
+  MagnifyingGlassIcon,
+  PauseIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  ShuffleIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Cover, type CoverKind } from "../components/Cover";
@@ -13,6 +22,7 @@ import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useLibrary } from "../stores/library";
+import { useOffline, useOfflineProgress } from "../stores/offline";
 
 interface Props {
   kind: CoverKind;
@@ -30,13 +40,46 @@ export default function Collection({ kind }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmRemoveDownloads, setConfirmRemoveDownloads] = useState(false);
+  const offlineOn = useOffline((s) => s.available);
+  const offlineEntries = useOffline((s) => s.entries);
+  const offlineQueue = useOffline((s) => s.queue);
+  const offlineCurrent = useOffline((s) => s.current);
   const t = useT();
 
   const playlist = kind === "playlist" ? lib.playlists.find((p) => p.id === id) : undefined;
-  const tracks: Track[] = kind === "favorites" ? lib.favorites : kind === "history" ? lib.history : playlist?.tracks ?? [];
-  const name = kind === "favorites" ? t.nav.favorites : kind === "history" ? t.nav.recentlyPlayed : playlist?.name ?? "";
+  const tracks: Track[] =
+    kind === "favorites"
+      ? lib.favorites
+      : kind === "history"
+        ? lib.history
+        : kind === "offline"
+          ? Object.values(offlineEntries)
+              .sort((a, b) => b.at - a.at)
+              .map((e) => e.track)
+          : (playlist?.tracks ?? []);
+  const name =
+    kind === "favorites"
+      ? t.nav.favorites
+      : kind === "history"
+        ? t.nav.recentlyPlayed
+        : kind === "offline"
+          ? t.offline.library
+          : (playlist?.name ?? "");
   const label =
-    kind === "playlist" ? t.collection.labelPlaylist : kind === "favorites" ? t.collection.labelFavorites : t.collection.labelHistory;
+    kind === "playlist"
+      ? t.collection.labelPlaylist
+      : kind === "favorites"
+        ? t.collection.labelFavorites
+        : kind === "offline"
+          ? t.offline.label
+          : t.collection.labelHistory;
+
+  // Offline: how much of this list is on the phone, or on its way.
+  const downloadedHere = tracks.filter((x) => offlineEntries[x.id]);
+  const pendingIds = new Set([...offlineQueue.map((x) => x.id), offlineCurrent?.id]);
+  const pendingHere = tracks.filter((x) => pendingIds.has(x.id) && !offlineEntries[x.id]).length;
+  const allDownloaded = tracks.length > 0 && downloadedHere.length === new Set(tracks.map((x) => x.id)).size;
 
   if (kind === "playlist" && !playlist) {
     if (lib.status !== "ready") return <PageHeader />;
@@ -106,6 +149,15 @@ export default function Collection({ kind }: Props) {
         >
           <ShuffleIcon size={24} />
         </IconButton>
+        {offlineOn && tracks.length > 0 && (
+          <DownloadButton
+            downloaded={downloadedHere.length}
+            pending={pendingHere}
+            all={allDownloaded}
+            onDownload={() => useOffline.getState().download(tracks)}
+            onRemove={() => setConfirmRemoveDownloads(true)}
+          />
+        )}
         {kind === "playlist" && (
           <IconButton label={t.collection.more} size="lg" onClick={() => setMoreOpen(true)}>
             <DotsThreeIcon size={26} weight="bold" />
@@ -119,9 +171,11 @@ export default function Collection({ kind }: Props) {
         ) : (
           <EmptyState
             icon={<MagnifyingGlassIcon size={28} />}
-            title={kind === "history" ? t.collection.emptyHistory : t.collection.empty}
+            title={kind === "history" ? t.collection.emptyHistory : kind === "offline" ? t.offline.emptyTitle : t.collection.empty}
             body={
-              kind === "favorites"
+              kind === "offline"
+                ? t.offline.emptyBody
+                : kind === "favorites"
                 ? t.collection.emptyFavoritesBody
                 : kind === "history"
                   ? t.collection.emptyHistoryBody
@@ -135,6 +189,29 @@ export default function Collection({ kind }: Props) {
           />
         )}
       </div>
+
+      <Modal open={confirmRemoveDownloads} onClose={() => setConfirmRemoveDownloads(false)} title={t.offline.removeAllTitle}>
+        <p className="text-sm text-fg-2">{t.offline.removeAllBody(downloadedHere.length)}</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setConfirmRemoveDownloads(false)}
+            className="h-11 rounded-full px-5 text-sm font-medium text-fg-2 hover:text-fg"
+          >
+            {t.common.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmRemoveDownloads(false);
+              void useOffline.getState().remove(downloadedHere.map((x) => x.id));
+            }}
+            className="h-11 rounded-full bg-danger px-6 text-sm font-semibold text-white"
+          >
+            {t.offline.removeAction}
+          </button>
+        </div>
+      </Modal>
 
       {playlist && (
         <>
@@ -199,5 +276,56 @@ export default function Collection({ kind }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+/** Download a whole list for offline listening; shows the progress, and offers removal once all of it is here. */
+function DownloadButton({
+  downloaded,
+  pending,
+  all,
+  onDownload,
+  onRemove,
+}: {
+  downloaded: number;
+  pending: number;
+  all: boolean;
+  onDownload: () => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const fraction = useOfflineProgress((s) => s.fraction);
+  if (pending > 0) {
+    const total = downloaded + pending;
+    return (
+      <span className="flex h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-fg-2 ring-1 ring-line" role="status">
+        <span className="relative grid size-5 place-items-center">
+          <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" className="stroke-surface-4" />
+            <circle
+              cx="10"
+              cy="10"
+              r="8"
+              fill="none"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              className="stroke-accent"
+              strokeDasharray={`${((downloaded + fraction) / total) * 50.3} 50.3`}
+            />
+          </svg>
+        </span>
+        {t.offline.downloading(downloaded, total)}
+      </span>
+    );
+  }
+  return (
+    <IconButton
+      label={all ? t.offline.allDownloaded : t.offline.downloadAll}
+      size="lg"
+      active={all}
+      onClick={all ? onRemove : onDownload}
+    >
+      <ArrowCircleDownIcon size={26} weight={all ? "fill" : "regular"} />
+    </IconButton>
   );
 }
