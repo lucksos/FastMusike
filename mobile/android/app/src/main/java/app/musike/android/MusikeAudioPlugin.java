@@ -29,6 +29,10 @@ import java.io.File;
  * apps) itself.
  *
  * Driven by web/src/lib/audio.ts (NativeAudio) through web/src/native/audio.ts: "command" in, "event" out.
+ *
+ * The app also hands over the next song ahead of time ("next"): ExoPlayer moves on to it by itself when the current
+ * one ends ("advanced"), gaplessly, without waiting for the app's JavaScript, which Android may slow down or freeze
+ * while the screen is off.
  * All player calls happen on the main thread, as ExoPlayer requires.
  */
 @CapacitorPlugin(name = "MusikeAudio")
@@ -56,6 +60,7 @@ public class MusikeAudioPlugin extends Plugin {
         double value = call.getDouble("value", 1.0);
         boolean flag = Boolean.TRUE.equals(call.getBoolean("value", false));
         String ua = call.getString("userAgent");
+        String id = call.getString("id", "");
         call.resolve();
         main.post(() -> {
             if (ua != null) userAgent = ua;
@@ -68,6 +73,9 @@ public class MusikeAudioPlugin extends Plugin {
                         if (player.getPlaybackState() == Player.STATE_ENDED) player.seekTo(0);
                         player.play();
                     }
+                    break;
+                case "next":
+                    setNext(url, id);
                     break;
                 case "pause":
                     if (player != null) player.pause();
@@ -121,6 +129,19 @@ public class MusikeAudioPlugin extends Plugin {
         return player;
     }
 
+    /** What ExoPlayer should open for a link from the app, or null when it points to a missing offline file. */
+    private Uri resolve(String link) {
+        Uri uri = Uri.parse(link);
+        // Songs kept offline: the app addresses them as WebView URLs (OfflineWebViewClient); play the file directly.
+        String path = uri.getEncodedPath();
+        if (path != null && path.startsWith(OfflineWebViewClient.PREFIX)) {
+            File file = new File(Uri.decode(path.substring(OfflineWebViewClient.PREFIX.length())));
+            if (!MusikeFilesPlugin.isMusicFile(getContext(), file) || !file.isFile()) return null;
+            return Uri.fromFile(file);
+        }
+        return uri;
+    }
+
     private void load(String link) {
         readySent = false;
         main.removeCallbacks(ticker);
@@ -131,20 +152,27 @@ public class MusikeAudioPlugin extends Plugin {
             }
             return;
         }
-        Uri uri = Uri.parse(link);
-        // Songs kept offline: the app addresses them as WebView URLs (OfflineWebViewClient); play the file directly.
-        String path = uri.getEncodedPath();
-        if (path != null && path.startsWith(OfflineWebViewClient.PREFIX)) {
-            File file = new File(Uri.decode(path.substring(OfflineWebViewClient.PREFIX.length())));
-            if (!MusikeFilesPlugin.isMusicFile(getContext(), file) || !file.isFile()) {
-                emit("error", message("Offline file missing"));
-                return;
-            }
-            uri = Uri.fromFile(file);
+        Uri uri = resolve(link);
+        if (uri == null) {
+            emit("error", message("Offline file missing"));
+            return;
         }
         ExoPlayer p = player();
+        // Replaces everything, including a song queued as next.
         p.setMediaItem(MediaItem.fromUri(uri));
         p.prepare();
+    }
+
+    /** Queues (or, with an empty link, forgets) the song that follows the current one. */
+    private void setNext(String link, String id) {
+        if (player == null || player.getMediaItemCount() == 0) return;
+        int current = player.getCurrentMediaItemIndex();
+        int count = player.getMediaItemCount();
+        if (count > current + 1) player.removeMediaItems(current + 1, count);
+        if (link == null || link.isEmpty()) return;
+        Uri uri = resolve(link);
+        if (uri == null) return;
+        player.addMediaItem(new MediaItem.Builder().setUri(uri).setMediaId(id).build());
     }
 
     private final Player.Listener listener = new Player.Listener() {
@@ -160,6 +188,21 @@ public class MusikeAudioPlugin extends Plugin {
                 sendTime();
                 emit("ended", new JSObject());
             }
+        }
+
+        @Override
+        public void onMediaItemTransition(MediaItem item, int reason) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || item == null) return;
+            // Moved on to the queued song by itself: tell the app which one, then drop the finished one.
+            JSObject data = new JSObject();
+            data.put("id", item.mediaId);
+            emit("advanced", data);
+            main.post(() -> {
+                if (player == null) return;
+                int current = player.getCurrentMediaItemIndex();
+                if (current > 0) player.removeMediaItems(0, current);
+                sendTime();
+            });
         }
 
         @Override

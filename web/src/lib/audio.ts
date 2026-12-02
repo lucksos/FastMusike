@@ -19,6 +19,7 @@ interface Bridge {
 }
 
 interface NativePayload {
+  id?: string;
   position?: number;
   duration?: number;
   buffered?: number;
@@ -51,14 +52,23 @@ class NativeAudio extends EventTarget {
   /** Set while a seek is in flight: the native player keeps reporting the old position until it lands. */
   private _seekTarget: number | null = null;
 
+  /** The song queued to follow (Android): its stream address, to become `src` when the player moves on. */
+  private _next: { id: string; url: string } | null = null;
+  /** Whether this player can queue the next song itself (`preloadNext`). */
+  readonly canQueueNext: boolean;
+
   readyState = 0;
   networkState = 0;
   playbackRate = 1;
   error: { code: number; message: string } | null = null;
   preload = "auto";
 
-  constructor(private bridge: Bridge) {
+  constructor(
+    private bridge: Bridge,
+    canQueueNext = false,
+  ) {
     super();
+    this.canQueueNext = canQueueNext;
     const host = globalThis as {
       __musikeAudioEvent?: (event: string, data: NativePayload) => void;
       __musikeAudioEl?: NativeAudio;
@@ -74,6 +84,7 @@ class NativeAudio extends EventTarget {
 
   set src(value: string) {
     this._src = value;
+    this._next = null; // a new song replaces whatever was queued natively
     this._ended = false;
     this.error = null;
     this.readyState = 0;
@@ -144,6 +155,12 @@ class NativeAudio extends EventTarget {
     if (this._src) this.bridge.postMessage({ cmd: "load", url: this._src });
   }
 
+  /** Queues the song that follows (or forgets it, with null); the native player starts it on its own. */
+  preloadNext(next: { id: string; url: string } | null) {
+    this._next = next;
+    this.bridge.postMessage({ cmd: "next", url: next?.url ?? "", id: next?.id ?? "" });
+  }
+
   play() {
     this._paused = false;
     this.bridge.postMessage({ cmd: "play" });
@@ -166,7 +183,10 @@ class NativeAudio extends EventTarget {
         break;
       case "time": {
         const position = data.position ?? this._position;
-        if (data.duration && Number.isFinite(data.duration)) this._duration = data.duration;
+        if (data.duration && Number.isFinite(data.duration) && !(Math.abs(data.duration - this._duration) <= 0.5)) {
+          this._duration = data.duration;
+          this.dispatchEvent(new Event("durationchange"));
+        }
         // Right after a seek the player reports no loaded ranges; keep the bar at least up to the playhead.
         const loaded = data.buffered ?? 0;
         if (loaded > 0) this._bufferedEnd = Math.max(loaded, position);
@@ -195,6 +215,20 @@ class NativeAudio extends EventTarget {
         this.readyState = 4;
         this.dispatchEvent(new Event("playing"));
         break;
+      case "advanced": {
+        // The native player moved on to the queued song by itself.
+        const next = this._next;
+        this._next = null;
+        if (next && next.id === data.id) this._src = next.url;
+        this._position = 0;
+        this._bufferedEnd = 0;
+        this._ended = false;
+        this._paused = false;
+        this._seekTarget = null;
+        this._duration = NaN;
+        this.dispatchEvent(new CustomEvent("advanced", { detail: data.id ?? "" }));
+        break;
+      }
       case "paused":
         // Paused by the system (a call, another app taking the audio, headphones unplugged).
         if (this._paused) break;
@@ -223,5 +257,6 @@ export function createAudio(): HTMLAudioElement {
     audio.preload = "auto";
     return audio;
   }
-  return new NativeAudio(nativeBridge) as unknown as HTMLAudioElement;
+  // Only the Android player (ExoPlayer) queues the next song; the iOS one plays one song at a time.
+  return new NativeAudio(nativeBridge, nativeBridge === audioBridge) as unknown as HTMLAudioElement;
 }

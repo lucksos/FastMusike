@@ -72,6 +72,14 @@ videoEl.className = "block h-full w-full object-contain bg-black";
 const mediaFor = (k: Kind): HTMLMediaElement => (k === "video" ? videoEl : audio);
 
 let loaded: { id: string; kind: Kind; quality: Quality } | null = null;
+/** The song handed to the native player as next (Android), or null. See syncNext. */
+let queuedNext: string | null = null;
+
+/** The Android native player can hold the next song and start it by itself (lib/audio.ts). */
+type QueueingAudio = HTMLMediaElement & {
+  canQueueNext?: boolean;
+  preloadNext?: (next: { id: string; url: string } | null) => void;
+};
 let pendingSeek = 0;
 let token = 0;
 let recordedToken = -1;
@@ -196,6 +204,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
 
     token++;
     loaded = { id: track.id, kind, quality: s.quality };
+    queuedNext = null; // loading a song replaces the native player's whole list
     pendingSeek = opts.startAt ?? 0;
     const autoplay = opts.autoplay !== false;
     set({
@@ -249,6 +258,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function onStarted() {
+    void syncNext();
     const s = get();
     const track = s.queue[s.index];
     if (!track || recordedToken === token) return;
@@ -360,6 +370,33 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (Math.abs(end - progress().buffered) >= 1) setProgress({ buffered: end });
     });
     media.addEventListener("seeked", () => isActive() && syncPositionState());
+    // Android: the native player finished a song and started the queued one without waiting for us.
+    media.addEventListener("advanced", (e) => {
+      if (!isActive()) return;
+      const id = (e as CustomEvent<string>).detail;
+      queuedNext = null;
+      const s = get();
+      const i = nextIndex(s);
+      const track = i >= 0 ? s.queue[i] : undefined;
+      if (!track || track.id !== id) {
+        // The queue changed after that song was handed over: play what comes next now.
+        if (track) load(i);
+        else {
+          media.pause();
+          set({ status: "paused" });
+          setProgress({ position: 0 });
+        }
+        return;
+      }
+      token++;
+      loaded = { id: track.id, kind: "audio", quality: s.quality };
+      pendingSeek = 0;
+      set({ index: i, status: "playing", statusText: null, videoNote: null, duration: track.duration });
+      setProgress({ position: 0, buffered: 0 });
+      setMetadata(track);
+      onStarted();
+      syncPlaybackState();
+    });
     media.addEventListener("ended", () => isActive() && onEnded());
     media.addEventListener("error", () => isActive() && media.getAttribute("src") && onError(media));
   }
@@ -576,6 +613,51 @@ audio.volume = videoEl.volume = usePlayer.getState().volume;
 audio.muted = videoEl.muted = usePlayer.getState().muted;
 
 export const selectCurrent = (s: PlayerState): Track | null => s.queue[s.index] ?? null;
+
+/** The queue position that plays after the current one, or -1 at the end (radio, if on, is decided then). */
+function nextIndex(s: PlayerState): number {
+  if (s.repeat === "one") return s.index;
+  if (s.index < s.queue.length - 1) return s.index + 1;
+  if (s.repeat === "all" && s.queue.length) return 0;
+  return -1;
+}
+
+/**
+ * Hands the next song to the native player ahead of time (Android), so it starts right when the current one ends,
+ * gaplessly, even while Android keeps the app's JavaScript asleep with the screen off. Called when a song starts and
+ * whenever the queue, the position in it or the repeat mode changes.
+ */
+async function syncNext() {
+  const media = audio as QueueingAudio;
+  if (!media.canQueueNext || !media.preloadNext || !loaded || loaded.kind !== "audio") return;
+  const s = usePlayer.getState();
+  // Only once the current song is in the player: a "next" sent before its "load" would be wiped by it.
+  if (s.status !== "playing" && s.status !== "paused") return;
+  const i = nextIndex(s);
+  const track = i >= 0 ? s.queue[i] : undefined;
+  const want = track?.id ?? null;
+  if (want === queuedNext) return;
+  queuedNext = want;
+  if (!track) {
+    media.preloadNext(null);
+    return;
+  }
+  const mine = token;
+  try {
+    const source = streamSource(track.id, "audio", s.quality);
+    const url = typeof source === "string" ? source : await source;
+    if (mine !== token || queuedNext !== track.id) return;
+    media.preloadNext({ id: track.id, url });
+  } catch {
+    if (queuedNext === track.id) queuedNext = null; // try again on the next change
+  }
+}
+
+usePlayer.subscribe((s, prev) => {
+  if (s.queue !== prev.queue || s.index !== prev.index || s.repeat !== prev.repeat || s.status !== prev.status) {
+    void syncNext();
+  }
+});
 
 /** The element playing right now, if a track is loaded. */
 function activeMediaElement(): HTMLMediaElement | null {
