@@ -1,0 +1,35 @@
+# FastMusike: keeps each release's notes in step with CHANGELOG.md (the "## fast.N — …" section of that version).
+# Runs when the changelog changes, after every Android build (so a new release gets its section as soon as it
+# exists) and on demand from the Actions page.
+name: Release notes (FastMusike)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CHANGELOG.md"
+      - ".github/scripts/release_notes.py"
+      - ".github/workflows/release-notes.yml"
+  workflow_run:
+    workflows: ["Android (FastMusike)"]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: release-notes
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy each version's changelog section into its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release_notes.py

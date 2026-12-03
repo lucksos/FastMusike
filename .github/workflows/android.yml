@@ -25,6 +25,8 @@ on:
       - "mobile/ios/**"
       - "Dockerfile"
       - "docker-compose.yml"
+      - ".github/scripts/release_notes.py"
+      - ".github/workflows/release-notes.yml"
   workflow_dispatch:
 
 concurrency:

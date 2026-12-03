@@ -22,6 +22,13 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.14 — notas das Releases em português
+
+**O que mudou**
+- Nada no app: é a mesma versão da fast.13.
+- As notas de cada Release passaram a vir deste CHANGELOG (automação `release-notes.yml`), em português, inclusive
+  as das versões antigas.
+
 ## fast.13 — músicas que o YouTube só libera com login
 
 **Problema resolvido**
