@@ -1,6 +1,9 @@
 import { Capacitor } from "@capacitor/core";
 import { DEFAULT_CLIENTS, directAudio, fetchRemoteClients, validClients, type DirectAudio } from "../../../server/src/directAudio";
 import { msg, tr } from "../../../server/src/i18n";
+import { trackInfo } from "../../../server/src/playlist";
+import { search } from "../../../server/src/search";
+import { rankFor } from "../lib/importList";
 import { getLang } from "../i18n";
 import { ApiError } from "../lib/apiTypes";
 import { config } from "./shims/config";
@@ -30,6 +33,13 @@ function storedClients(): string[] {
     return PLATFORM_CLIENTS;
   }
 }
+
+/**
+ * Asked as a last resort, after the published list and another upload of the song. Like VISIONOS it needs no
+ * proof-of-origin token and its URLs need no deciphering; it answers some videos VISIONOS refuses ("sign in to
+ * confirm you're not a bot"). Last, because the client the published list names is the one known to play well.
+ */
+const LAST_RESORT = ["ANDROID_VR"];
 
 let clients = storedClients();
 
@@ -74,8 +84,93 @@ async function resolve(id: string): Promise<DirectAudio> {
     cache.set(id, resolved);
     return resolved;
   } catch (e) {
-    throw new ApiError(404, (e as Error).message || tr(getLang(), msg("noAudio")));
+    const reason = (e as Error).message;
+    // YouTube won't give this upload without an account (age restriction, a bot check) or not in this country.
+    // The same song is usually up more than once (the album track, the music video, a lyric video): play another.
+    const other = await alternate(id).catch(() => null);
+    if (other) return other;
+    const last = LAST_RESORT.filter((c) => !clients.includes(c));
+    if (last.length) {
+      try {
+        const resolved = await directAudio(id, last, getLang());
+        cache.set(id, resolved);
+        return resolved;
+      } catch {
+        /* keep the first client's reason: it's the one that explains */
+      }
+    }
+    throw new ApiError(404, explain(reason));
   }
+}
+
+// ── Another upload of the same song ─────────────────────────────────────────────────────────────────────────────
+
+const ALT_KEY = "musike:alt-streams";
+/** Original id → the upload that played instead, so the next time goes straight to it. */
+const alternates: Record<string, string> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(ALT_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+})();
+
+function rememberAlternate(id: string, alt: string) {
+  alternates[id] = alt;
+  const keys = Object.keys(alternates);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 500))) delete alternates[k];
+  try {
+    localStorage.setItem(ALT_KEY, JSON.stringify(alternates));
+  } catch {
+    /* storage unavailable: remembered for this session */
+  }
+}
+
+/**
+ * The audio of another upload of the same song, or null. Finds the song's title, artist and length (YouTube
+ * Music still describes uploads it won't play), searches for it and tries the closest matches: same title and
+ * artist, length within a few seconds, not live or a remix. Only confident matches are tried.
+ */
+async function alternate(id: string): Promise<DirectAudio | null> {
+  const known = alternates[id];
+  if (known) {
+    try {
+      const r = await directAudio(known, clients, getLang());
+      cache.set(id, r);
+      return r;
+    } catch {
+      delete alternates[id];
+    }
+  }
+  const info = await trackInfo(id, getLang());
+  if (!info) return null;
+  const want = { title: info.title, artist: info.artist, duration: info.duration };
+  const { options, doubtful } = rankFor(
+    (await search(`${info.title} ${info.artist}`, "song", getLang())).filter((t) => t.id !== id),
+    want,
+  );
+  if (doubtful) return null;
+  for (const candidate of options.slice(0, 3)) {
+    // Each one has to fit on its own, not only the best: never swap in a different song.
+    if (rankFor([candidate], want).doubtful) continue;
+    try {
+      const r = await directAudio(candidate.id, clients, getLang());
+      cache.set(id, r);
+      rememberAlternate(id, candidate.id);
+      return r;
+    } catch {
+      /* this upload is blocked too: next */
+    }
+  }
+  return null;
+}
+
+/** YouTube's reason, said plainly: "sign in" here means the video needs an account this app doesn't use. */
+function explain(reason: string): string {
+  const lang = getLang();
+  if (/sign in|log ?in|fa[çc]a login|inicie sess|confirm/i.test(reason)) return tr(lang, msg("needsAccount"));
+  if (/country|pa[ií]s|region|regi[ãa]o/i.test(reason)) return tr(lang, msg("notInCountry"));
+  return reason || tr(lang, msg("noAudio"));
 }
 
 /** A track's stream, from cache while its URL is still good for a minute or more. */

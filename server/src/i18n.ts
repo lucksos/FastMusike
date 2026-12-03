@@ -43,6 +43,9 @@ const en = {
   ytdlpFailed: "yt-dlp failed.",
   ytdlpOutdated: "{detail} YouTube may have changed: update yt-dlp in Settings.",
   noAudio: "No audio format available for this video.",
+  needsAccount:
+    "YouTube only plays this upload for a signed-in account (age restriction or bot check), and no other upload of the same song could play.",
+  notInCountry: "Not available in your country, and no other upload of the same song could play.",
   noSdVideo: "This video has no combined SD version. Use HD.",
   streamRefused: "YouTube refused the stream (HTTP {status}). Try updating yt-dlp in Settings.",
   noWinget: "yt-dlp wasn't found and winget isn't available. Install it manually: https://github.com/yt-dlp/yt-dlp",
@@ -97,6 +100,9 @@ const pt: Record<MsgKey, string> = {
   ytdlpFailed: "Falha no yt-dlp.",
   ytdlpOutdated: "{detail} O YouTube pode ter mudado: atualize o yt-dlp em Ajustes.",
   noAudio: "Nenhum formato de áudio disponível para este vídeo.",
+  needsAccount:
+    "O YouTube só libera este envio para uma conta logada (restrição de idade ou verificação anti-robô), e não achei outro envio da mesma música que toque.",
+  notInCountry: "Indisponível no seu país, e não achei outro envio da mesma música que toque.",
   noSdVideo: "Este vídeo não tem versão SD combinada. Use HD.",
   streamRefused: "O YouTube recusou o stream (HTTP {status}). Tente atualizar o yt-dlp em Ajustes.",
   noWinget: "yt-dlp não encontrado e o winget não está disponível. Instale manualmente: https://github.com/yt-dlp/yt-dlp",
