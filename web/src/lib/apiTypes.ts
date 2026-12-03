@@ -114,6 +114,31 @@ export interface DriveBackend {
   remove(id: string): Promise<void>;
 }
 
+/** A song recognized by listening (Shazam), before it is looked up on YouTube Music. */
+export interface IdentifiedSong {
+  title: string;
+  artist: string;
+  album?: string;
+  year?: string;
+  cover?: string;
+  key?: string;
+  /** When it was recognized (ms). */
+  at: number;
+}
+
+export type IdentifyState = "listening" | "trying" | "matched" | "nomatch" | "error" | "permission" | "cancelled";
+
+/** "Identify song" (FastMusike on Android): listens through the microphone and asks Shazam. */
+export interface IdentifyBackend {
+  start(): Promise<void>;
+  cancel(): Promise<void>;
+  /** Songs recognized since the last call (including from the Quick Settings card); each comes once. */
+  pending(): Promise<IdentifiedSong[]>;
+  onState(fn: (state: IdentifyState, match?: IdentifiedSong) => void): void;
+  /** "Play" / "Save to playlist" / "open" tapped on the card or a notification. */
+  onAction(fn: (a: { action: "play" | "save" | "open"; title: string; artist: string }) => void): void;
+}
+
 /** A newer build of the app, published as a GitHub Release (FastMusike's Android app). */
 export interface UpdateInfo {
   version: string;

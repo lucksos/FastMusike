@@ -158,6 +158,7 @@ export const offline = android
 export const drive = android ? androidDrive : null;
 
 export const audioBridge = androidAudioBridge();
+export { identify } from "./identify";
 export const audioEngineSetting = android ? { current: audioEngine(), set: setAudioEngine } : null;
 
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

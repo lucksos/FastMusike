@@ -9,6 +9,7 @@ import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { IconButton } from "../components/IconButton";
 import { useLibrary } from "../stores/library";
+import { useIdentify } from "../stores/identify";
 import { useOffline } from "../stores/offline";
 import { useUi } from "../stores/ui";
 
@@ -37,6 +38,8 @@ function Entry({ to, name, kind, tracks, sub }: { to: string; name: string; kind
 export default function Library() {
   const { favorites, playlists, history, createPlaylist } = useLibrary();
   const offlineEntries = useOffline((s) => s.entries);
+  const identifyOn = useIdentify((s) => s.available);
+  const identified = useIdentify((s) => s.history.length);
   const downloaded = Object.values(offlineEntries)
     .sort((a, b) => b.at - a.at)
     .map((e) => e.track);
@@ -69,6 +72,9 @@ export default function Library() {
       <ul className="grid grid-cols-1 gap-1 px-2 pt-2 md:grid-cols-3 md:gap-2 md:px-4 lg:grid-cols-4 2xl:grid-cols-6">
         <Entry to={paths.favorites} name={t.nav.favorites} kind="favorites" tracks={favorites} sub={t.common.tracks(favorites.length)} />
         <Entry to={paths.history} name={t.nav.recentlyPlayed} kind="history" tracks={history} sub={t.common.tracks(history.length)} />
+        {identifyOn && (
+          <Entry to={paths.identified} name={t.identify.library} kind="identified" tracks={[]} sub={t.common.tracks(identified)} />
+        )}
         {downloaded.length > 0 && (
           <Entry to={paths.offline} name={t.offline.library} kind="offline" tracks={downloaded} sub={t.common.tracks(downloaded.length)} />
         )}

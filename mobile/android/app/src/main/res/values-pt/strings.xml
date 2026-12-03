@@ -5,4 +5,19 @@
     <string name="playback_pause">Pausar</string>
     <string name="playback_next">Próxima</string>
     <string name="playback_previous">Anterior</string>
+    <string name="identify_tile">Identificar música</string>
+    <string name="identify_channel">Identificação de músicas</string>
+    <string name="identify_listening">Ouvindo…</string>
+    <string name="identify_listening_body">Aproxime o celular da música</string>
+    <string name="identify_trying">Ainda ouvindo…</string>
+    <string name="identify_no_match">Música não reconhecida</string>
+    <string name="identify_no_match_body">Tente de novo mais perto do som, ou com menos barulho em volta.</string>
+    <string name="identify_error">Não foi possível falar com o serviço de reconhecimento</string>
+    <string name="identify_no_permission">O FastMusike precisa do microfone para identificar músicas.</string>
+    <string name="identify_play">Tocar</string>
+    <string name="identify_save">Salvar em playlist</string>
+    <string name="identify_close">Fechar</string>
+    <string name="identify_cancel">Cancelar</string>
+    <string name="identify_again">Tentar de novo</string>
+    <string name="identify_found">Música identificada</string>
 </resources>

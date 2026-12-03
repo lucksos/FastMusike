@@ -2,9 +2,10 @@ import { getLang, getT, isLang, useI18n } from "../i18n";
 import { usePlayer } from "../player/player";
 import { cleanAppearance, currentAppearance, useAppearance, type Appearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
+import { useIdentify } from "../stores/identify";
 import { useOffline } from "../stores/offline";
 import { useUi } from "../stores/ui";
-import { api, saveFile, type ImportResult } from "./api";
+import { api, saveFile, type IdentifiedSong, type ImportResult } from "./api";
 import type { Library, Track } from "./types";
 
 /**
@@ -22,6 +23,8 @@ export interface Backup {
    * on another phone can download them again. Other Musike versions ignore it.
    */
   offline?: Track[];
+  /** FastMusike: songs identified by listening (Shazam). Other Musike versions ignore it. */
+  identified?: IdentifiedSong[];
   settings?: {
     theme?: "dark" | "light";
     lang?: string;
@@ -55,6 +58,7 @@ export async function createBackup(): Promise<Backup> {
     app: `Musike ${__APP_VERSION__}`,
     library: { favorites: library.favorites, playlists: library.playlists, history: library.history },
     ...(offlineTracks().length ? { offline: offlineTracks() } : {}),
+    ...(useIdentify.getState().history.length ? { identified: useIdentify.getState().history } : {}),
     settings: {
       theme: useUi.getState().theme,
       lang: getLang(),
@@ -102,6 +106,7 @@ export function summarize(backup: Backup) {
 
 export async function restoreBackup(backup: Backup, mode: "merge" | "replace", applySettings: boolean): Promise<ImportResult> {
   const result = await api.importLibrary(backup, mode);
+  if (Array.isArray(backup.identified)) useIdentify.getState().merge(backup.identified);
   const s = backup.settings;
   if (applySettings && s) {
     const player = usePlayer.getState();

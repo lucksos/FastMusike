@@ -262,3 +262,30 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* "Identify song" listening rings: scale and opacity only, which the compositor animates on its own. */
+@keyframes identify-ring {
+  from {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.identify-ring {
+  animation: identify-ring 1.6s ease-out infinite;
+}
+.identify-ring-late {
+  animation-delay: 0.8s;
+}
+[data-lite] .identify-ring-late {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .identify-ring {
+    animation: none;
+    opacity: 0.4;
+  }
+}

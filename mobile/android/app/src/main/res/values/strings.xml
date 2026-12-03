@@ -9,4 +9,19 @@
     <string name="playback_pause">Pause</string>
     <string name="playback_next">Next</string>
     <string name="playback_previous">Previous</string>
+    <string name="identify_tile">Identify song</string>
+    <string name="identify_channel">Song identification</string>
+    <string name="identify_listening">Listening…</string>
+    <string name="identify_listening_body">Hold the phone near the music</string>
+    <string name="identify_trying">Still listening…</string>
+    <string name="identify_no_match">Song not recognized</string>
+    <string name="identify_no_match_body">Try again closer to the sound, or with less noise around.</string>
+    <string name="identify_error">Couldn\'t reach the recognition service</string>
+    <string name="identify_no_permission">FastMusike needs the microphone to identify songs.</string>
+    <string name="identify_play">Play</string>
+    <string name="identify_save">Save to playlist</string>
+    <string name="identify_close">Close</string>
+    <string name="identify_cancel">Cancel</string>
+    <string name="identify_again">Try again</string>
+    <string name="identify_found">Song identified</string>
 </resources>

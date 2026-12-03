@@ -10,6 +10,7 @@ export const paths = {
   favorites: "/favorites",
   history: "/history",
   offline: "/offline",
+  identified: "/identified",
   playlist: (id: string) => `/playlist/${id}`,
 };
 

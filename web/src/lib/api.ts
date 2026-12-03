@@ -9,6 +9,7 @@ import {
   type SystemInfo,
   type SystemJob,
   type DriveBackend,
+  type IdentifyBackend,
   type OfflineBackend,
   type SystemMedia,
   type Updater,
@@ -114,6 +115,8 @@ export const audioBridge: { postMessage(message: unknown): void } | null = null;
 /** Choosing between the native player and the WebView's <audio> (Android only). */
 export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
 export const drive: DriveBackend | null = null;
+/** Identify song by listening: FastMusike on Android only. */
+export const identify: IdentifyBackend | null = null;
 
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */
 export const capabilities = { video: true, engineSettings: true, retryOnError: false };

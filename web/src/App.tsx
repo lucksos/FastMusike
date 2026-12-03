@@ -15,6 +15,7 @@ import {
   useNavigationType,
 } from "react-router";
 import { AddToPlaylistDialog, ShortcutsDialog } from "./components/Dialogs";
+import { IdentifySheet } from "./components/IdentifySheet";
 import { MiniPlayer, TabBar } from "./components/MobileChrome";
 import {
   NowPlayingSheet,
@@ -38,6 +39,7 @@ import { usePlayer } from "./player/player";
 import { useLibrary } from "./stores/library";
 import { openSettings, useSystem } from "./stores/system";
 import { startDriveBackups } from "./stores/drive";
+import { useIdentify } from "./stores/identify";
 import { useOffline } from "./stores/offline";
 import { checkForUpdatesLater } from "./stores/update";
 import { toast, useUi } from "./stores/ui";
@@ -60,6 +62,8 @@ const Album = lazy(loadAlbum);
 const Artist = lazy(loadArtist);
 const Genre = lazy(loadGenre);
 const BatchSearch = lazy(loadBatch);
+const loadIdentified = () => import("./views/Identified");
+const Identified = lazy(loadIdentified);
 
 function preloadScreens() {
   const idle = (
@@ -76,6 +80,7 @@ function preloadScreens() {
       loadArtist,
       loadGenre,
       loadBatch,
+      loadIdentified,
     ])
       later(() => void load().catch(() => {}));
   }, 4000);
@@ -125,8 +130,17 @@ export default function App() {
   // FastMusike (Android): offline songs (resumes pending downloads) and the automatic Drive backup.
   useEffect(() => {
     void useOffline.getState().init();
+    useIdentify.getState().init();
     return startDriveBackups();
   }, []);
+
+  // "Identified" list asked for from a notification (Identify song).
+  const openIdentified = useIdentify((s) => s.openList);
+  useEffect(() => {
+    if (!openIdentified) return;
+    useIdentify.setState({ openList: false });
+    navigate(paths.identified);
+  }, [openIdentified, navigate]);
 
   // Check yt-dlp shortly after start and say so once if something needs doing (not on Android: no yt-dlp there).
   useEffect(() => {
@@ -238,6 +252,7 @@ export default function App() {
                   path={paths.offline}
                   element={<Collection kind="offline" />}
                 />
+                <Route path={paths.identified} element={<Identified />} />
                 <Route
                   path="/playlist/:id"
                   element={<Collection kind="playlist" />}
@@ -267,6 +282,7 @@ export default function App() {
       <AddToPlaylistDialog />
       <ShortcutsDialog />
       <Settings />
+      <IdentifySheet />
       <Toasts />
     </div>
   );

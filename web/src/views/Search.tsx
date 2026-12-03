@@ -8,6 +8,7 @@ import {
   PlayIcon,
   WarningCircleIcon,
   XIcon,
+  WaveformIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -23,6 +24,7 @@ import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { AlbumCard, Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import { useIdentify } from "../stores/identify";
 import { parseList } from "./BatchSearch";
 
 const RECENT_KEY = "musike:recent-searches";
@@ -62,6 +64,7 @@ const KIND_PARAM: Record<Kind, string | null> = { song: null, video: "videos", a
 let genresOpenMemo = false;
 
 export default function Search() {
+  const identifyOn = useIdentify((x) => x.available);
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const kind: Kind = params.get("type") === "videos" ? "video" : params.get("type") === "albums" ? "album" : "song";
@@ -223,6 +226,17 @@ export default function Search() {
           />
           <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-2">
             {!text && <kbd className="kbd hidden md:inline">/</kbd>}
+            {identifyOn && !text && (
+              <button
+                type="button"
+                onClick={() => void useIdentify.getState().start()}
+                aria-label={t.identify.button}
+                title={t.identify.button}
+                className="grid size-9 place-items-center rounded-full text-accent-text hover:bg-surface-3"
+              >
+                <WaveformIcon size={20} weight="bold" />
+              </button>
+            )}
             {text && (
               <button
                 type="button"
