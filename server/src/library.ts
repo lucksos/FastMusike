@@ -9,6 +9,8 @@ const HISTORY_LIMIT = 60;
 export interface LibraryStorage {
   read(): Promise<string | null>;
   write(json: string): Promise<void>;
+  /** Save without indentation (the Android app: smaller and faster; nobody reads that file by hand). */
+  compact?: boolean;
 }
 
 let storage: LibraryStorage | null = null;
@@ -31,11 +33,24 @@ async function load(): Promise<Library> {
   return state;
 }
 
-/** Serialized writes so concurrent requests never interleave. */
-function persist(): Promise<void> {
-  const snapshot = JSON.stringify(state, null, 2);
-  writeChain = writeChain.then(() => storage!.write(snapshot));
-  return writeChain;
+/**
+ * Serialized writes so concurrent requests never interleave. Changes that arrive while a save is waiting its turn
+ * share that save: the library is serialized once, when the write starts, with everything changed by then (on a
+ * weak phone, turning a big library into text and handing it to Android is the costly part).
+ * `later` (the history, which changes with every song) waits a moment first, so it rides along with other saves
+ * instead of adding one right when a song starts.
+ */
+let queued: Promise<void> | null = null;
+function persist(later = false): Promise<void> {
+  if (queued) return queued;
+  const run = async () => {
+    if (later) await new Promise((r) => setTimeout(r, 2000));
+    queued = null;
+    const snapshot = storage!.compact ? JSON.stringify(state) : JSON.stringify(state, null, 2);
+    await storage!.write(snapshot);
+  };
+  queued = writeChain = writeChain.then(run, run);
+  return queued;
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -97,7 +112,7 @@ export async function removeFavorite(id: string): Promise<Track[]> {
 export async function pushHistory(track: Track): Promise<Track[]> {
   const lib = await load();
   lib.history = [track, ...lib.history.filter((t) => t.id !== track.id)].slice(0, HISTORY_LIMIT);
-  await persist();
+  await persist(true);
   return lib.history;
 }
 

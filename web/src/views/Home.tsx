@@ -1,6 +1,7 @@
 import { ClockCounterClockwiseIcon, HeartIcon, MagnifyingGlassIcon, PlayIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
+import { cardArt } from "../lib/format";
 import { Artwork } from "../components/Artwork";
 import { LogoMark } from "../components/Brand";
 import { PageHeader, Section } from "../components/Page";
@@ -38,7 +39,7 @@ function RecentCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
   return (
     <button type="button" onClick={onPlay} className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left md:w-44">
       <span className="relative block">
-        <Artwork src={track.art} fallback={track.thumb} className="aspect-square w-full rounded-[14px]" />
+        <Artwork src={cardArt(track.art, track.thumb)} fallback={track.thumb} className="aspect-square w-full rounded-[14px]" />
         <span className="absolute right-2 bottom-2 grid size-11 translate-y-1 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-[0_8px_20px_rgb(0_0_0/0.4)] transition-[opacity,transform] duration-200 ease-out-expo group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100">
           <PlayIcon size={20} weight="fill" />
         </span>
@@ -52,11 +53,16 @@ function RecentCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
 }
 
 export default function Home() {
-  const { favorites, playlists, history, status } = useLibrary();
+  const favorites = useLibrary((s) => s.favorites);
+  const playlists = useLibrary((s) => s.playlists);
+  const history = useLibrary((s) => s.history);
+  const status = useLibrary((s) => s.status);
   const playList = usePlayer((s) => s.playList);
   const navigate = useNavigate();
   const t = useT();
-  const show = useAppearance();
+  const homeShortcuts = useAppearance((s) => s.homeShortcuts);
+  const homeRecent = useAppearance((s) => s.homeRecent);
+  const homeFavorites = useAppearance((s) => s.homeFavorites);
   const empty = status === "ready" && !favorites.length && !playlists.length && !history.length;
 
   return (
@@ -90,7 +96,7 @@ export default function Home() {
 
       {!empty && status === "ready" && (
         <div className="flex flex-col gap-10">
-          {show.homeShortcuts && <div className="grid grid-cols-2 gap-2 px-4 md:px-6 lg:grid-cols-3 2xl:grid-cols-4">
+          {homeShortcuts && <div className="grid grid-cols-2 gap-2 px-4 md:px-6 lg:grid-cols-3 2xl:grid-cols-4">
             <Shortcut
               to={paths.favorites}
               label={t.nav.favorites}
@@ -122,7 +128,7 @@ export default function Home() {
             ))}
           </div>}
 
-          {show.homeRecent && history.length > 0 && (
+          {homeRecent && history.length > 0 && (
             <Section
               title={t.nav.recentlyPlayed}
               action={
@@ -139,7 +145,7 @@ export default function Home() {
             </Section>
           )}
 
-          {show.homeFavorites && favorites.length > 0 && (
+          {homeFavorites && favorites.length > 0 && (
             <Section
               title={t.home.yourFavorites}
               action={

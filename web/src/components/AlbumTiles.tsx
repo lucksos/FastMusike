@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { cn } from "../lib/format";
+import { cardArt, cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { AlbumCard } from "../lib/types";
 import { Artwork } from "./Artwork";
@@ -11,7 +11,7 @@ export function AlbumTile({ album, className }: { album: AlbumCard; className?: 
     <Link to={paths.album(album.id)} state={{ name: album.title }} className={cn("group flex flex-col gap-2", className)}>
       <span className="block overflow-hidden rounded-[14px]">
         <Artwork
-          src={album.art}
+          src={cardArt(album.art, album.thumb)}
           fallback={album.thumb}
           className="aspect-square w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
         />

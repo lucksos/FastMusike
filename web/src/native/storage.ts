@@ -20,6 +20,7 @@ async function readText(path: string): Promise<string | null> {
  * is the newest complete copy.
  */
 export const nativeStorage: LibraryStorage = {
+  compact: true,
   read: async () => (await readText(FILE)) ?? (await readText(TMP)),
   write: async (json) => {
     await Filesystem.writeFile({ path: TMP, data: json, ...where });

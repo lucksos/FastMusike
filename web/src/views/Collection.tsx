@@ -67,6 +67,8 @@ export default function Collection({ kind }: Props) {
         : (playlist?.tracks ?? [])),
     [source, kind, offlineEntries, playlist],
   );
+  const findQuery = deferredQuery.trim();
+  const shown = useMemo(() => (findQuery ? filterTracks(tracks, findQuery) : tracks), [tracks, findQuery]);
   const name =
     kind === "favorites"
       ? t.nav.favorites
@@ -112,7 +114,6 @@ export default function Collection({ kind }: Props) {
   const total = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
   // The queue holds exactly these tracks, so this collection is the current playback context.
   const isThisPlaying = sameTracks(tracks, queue);
-  const shown = deferredQuery.trim() ? filterTracks(tracks, deferredQuery) : tracks;
   const playing = isThisPlaying && (status === "playing" || status === "loading");
 
   return (
@@ -206,7 +207,7 @@ export default function Collection({ kind }: Props) {
           <p className="px-4 py-10 text-center text-sm text-fg-2">{t.collection.nothingFound(query.trim())}</p>
         ) : tracks.length > 0 ? (
           // Filtered: playing a row plays the whole list from that song.
-          <TrackList tracks={shown} context={shown === tracks ? undefined : tracks} playlistId={playlist?.id} showAlbum />
+          <TrackList tracks={shown} context={shown === tracks ? undefined : tracks} resetKey={findQuery} playlistId={playlist?.id} showAlbum />
         ) : (
           <EmptyState
             icon={<MagnifyingGlassIcon size={28} />}

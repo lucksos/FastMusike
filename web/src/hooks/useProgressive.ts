@@ -22,8 +22,14 @@ const idle = (fn: () => void): (() => void) => {
  * Pair it with a spacer of the missing rows' height (see `pendingHeight`), so the page has its full length from the
  * start: the scrollbar is right and Back can return deep into the list.
  */
-export function useProgressive(total: number, first = 16, step = 24): number {
+export function useProgressive(total: number, first = 16, step = 24, resetKey?: unknown): number {
   const [shown, setShown] = useState(() => Math.min(total, first));
+  // A different list in the same place (a new search in the playlist): start again from the first screenful.
+  const [key, setKey] = useState(resetKey);
+  if (key !== resetKey) {
+    setKey(resetKey);
+    setShown(Math.min(total, first));
+  }
   useEffect(() => {
     if (shown >= total) return;
     return idle(() => setShown((s) => Math.min(total, s + step)));
@@ -31,4 +37,4 @@ export function useProgressive(total: number, first = 16, step = 24): number {
   return Math.min(shown, total);
 }
 
-export const pendingHeight = (total: number, shown: number) => Math.max(0, total - shown) * ROW_HEIGHT;
+export const pendingHeight = (total: number, shown: number, rowHeight = ROW_HEIGHT) => Math.max(0, total - shown) * rowHeight;

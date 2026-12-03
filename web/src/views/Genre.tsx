@@ -8,7 +8,7 @@ import { TrackListSkeleton } from "../components/TrackList";
 import { useRemote } from "../hooks/useRemote";
 import { api } from "../lib/api";
 import { useI18n, useT, type Lang } from "../i18n";
-import { cn } from "../lib/format";
+import { cardArt, cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { GenreArtist, GenrePage } from "../lib/types";
 
@@ -115,7 +115,7 @@ function GenreBody({ id, lang }: { id: string; lang: Lang }) {
                   <Link to={paths.artist(a.id)} state={{ name: a.name }} className="group flex flex-col gap-2">
                     <span className="block overflow-hidden rounded-[14px]">
                       <Artwork
-                        src={a.art}
+                        src={cardArt(a.art, a.thumb)}
                         fallback={a.thumb}
                         className="aspect-square w-full transition-transform duration-300 ease-out-expo group-hover:scale-[1.04]"
                       />

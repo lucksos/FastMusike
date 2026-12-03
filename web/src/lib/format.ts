@@ -19,3 +19,14 @@ export function shuffled<T>(items: T[]): T[] {
   }
   return a;
 }
+
+/**
+ * A cover sized for a card (about 150-200px on screen): the 544px covers cost a weak phone time to decode and
+ * memory to keep, for no visible gain at that size. Google-hosted art is asked for at `px`; YouTube video art
+ * (1280×720) gives way to the video's 320px thumbnail.
+ */
+export function cardArt(art: string | undefined, thumb: string | undefined, px = 320): string | undefined {
+  if (art && /googleusercontent\.com|ggpht\.com/.test(art)) return art.replace(/=w\d+-h\d+[^&]*$/, `=w${px}-h${px}-l90-rj`);
+  if (art && /i\.ytimg\.com\/vi\/[^/]+\/(hq720|maxresdefault|sddefault)/.test(art)) return thumb || art;
+  return art || thumb;
+}

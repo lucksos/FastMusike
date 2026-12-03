@@ -1,5 +1,5 @@
 import { ArrowCircleDownIcon, ClockIcon, DotsThreeIcon, HeartIcon, VideoCameraIcon } from "@phosphor-icons/react";
-import { memo, useCallback, type MouseEvent } from "react";
+import { memo, useCallback, useMemo, type MouseEvent } from "react";
 import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
@@ -118,27 +118,36 @@ interface ListProps {
   tracks: Track[];
   /** Full list to queue when a row is played, if `tracks` is only a preview of it. */
   context?: Track[];
+  /** Changes when the list shown is a different selection of the context (a new search): render it in batches again. */
+  resetKey?: string;
   playlistId?: string;
   showAlbum?: boolean;
   header?: boolean;
 }
 
-export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted = true, header = true }: ListProps) {
+export function TrackList({ tracks, context, resetKey, playlistId, showAlbum: albumWanted = true, header = true }: ListProps) {
   const playList = usePlayer((s) => s.playList);
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
   const showAlbum = useAppearance((s) => s.albumColumn) && albumWanted;
-  // With a context (the whole playlist behind a filtered view, or behind a short preview), playing a row plays the
-  // context from that song.
-  const play = useCallback(
-    (i: number) => {
-      if (!context) return playList(tracks, i);
-      const j = context.indexOf(tracks[i]!);
-      playList(context, j >= 0 ? j : 0);
-    },
-    [playList, context, tracks],
-  );
-  const shown = useProgressive(tracks.length);
+  // With a context (the whole playlist behind a filtered view, or behind a short preview), rows keep their position
+  // in that whole list: the number shown, and where playing starts. Keys follow the song (and which copy of it),
+  // not the row's place, so filtering reuses the rows that stay instead of rebuilding them all.
+  const full = context ?? tracks;
+  const meta = useMemo(() => {
+    const pos = new Map<Track, number>();
+    const keys = new Map<Track, string>();
+    const seen = new Map<string, number>();
+    full.forEach((t, i) => {
+      pos.set(t, i);
+      const n = seen.get(t.id) ?? 0;
+      seen.set(t.id, n + 1);
+      keys.set(t, n ? `${t.id}~${n}` : t.id);
+    });
+    return { pos, keys };
+  }, [full]);
+  const play = useCallback((position: number) => playList(full, position), [playList, full]);
+  const shown = useProgressive(tracks.length, 16, 24, resetKey);
   return (
     <div>
       {header && (
@@ -162,7 +171,14 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
       )}
       <ul className="flex flex-col">
         {tracks.slice(0, shown).map((t, i) => (
-          <TrackRow key={`${t.id}-${i}`} track={t} position={i} playlistId={playlistId} showAlbum={showAlbum} onPlay={play} />
+          <TrackRow
+            key={meta.keys.get(t) ?? `${t.id}-${i}`}
+            track={t}
+            position={meta.pos.get(t) ?? i}
+            playlistId={playlistId}
+            showAlbum={showAlbum}
+            onPlay={play}
+          />
         ))}
         {shown < tracks.length && <li aria-hidden="true" style={{ height: pendingHeight(tracks.length, shown) }} />}
       </ul>

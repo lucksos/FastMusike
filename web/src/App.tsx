@@ -1,13 +1,30 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router";
 import { AddToPlaylistDialog, ShortcutsDialog } from "./components/Dialogs";
 import { MiniPlayer, TabBar } from "./components/MobileChrome";
-import { NowPlayingSheet, PanelDrawer, SidePanel } from "./components/NowPlaying";
+import {
+  NowPlayingSheet,
+  PanelDrawer,
+  SidePanel,
+} from "./components/NowPlaying";
 import { PlayerBar } from "./components/PlayerBar";
 import { Rail } from "./components/Rail";
 import { TitleBar } from "./components/TitleBar";
 import { desktop } from "./lib/desktop";
-import { SettingsDialog } from "./components/SettingsDialog";
 import { Toasts } from "./components/Toasts";
 import { TrackMenu } from "./components/TrackMenu";
 import { FloatingVideo, Theater } from "./components/Video";
@@ -24,20 +41,68 @@ import { startDriveBackups } from "./stores/drive";
 import { useOffline } from "./stores/offline";
 import { checkForUpdatesLater } from "./stores/update";
 import { toast, useUi } from "./stores/ui";
-import Album from "./views/Album";
-import Artist from "./views/Artist";
-import BatchSearch from "./views/BatchSearch";
 import Collection from "./views/Collection";
-import Genre from "./views/Genre";
 import Home from "./views/Home";
 import Library from "./views/Library";
 import Search from "./views/Search";
+
+// Screens opened now and then load on first use (and are fetched quietly a few seconds after start), so the app
+// itself has less code to read before the first screen on a slow phone.
+const loadSettings = () => import("./components/SettingsDialog");
+const loadAlbum = () => import("./views/Album");
+const loadArtist = () => import("./views/Artist");
+const loadGenre = () => import("./views/Genre");
+const loadBatch = () => import("./views/BatchSearch");
+const SettingsDialog = lazy(() =>
+  loadSettings().then((m) => ({ default: m.SettingsDialog })),
+);
+const Album = lazy(loadAlbum);
+const Artist = lazy(loadArtist);
+const Genre = lazy(loadGenre);
+const BatchSearch = lazy(loadBatch);
+
+function preloadScreens() {
+  const idle = (
+    globalThis as {
+      requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void;
+    }
+  ).requestIdleCallback;
+  const later = (fn: () => void) =>
+    idle ? idle(fn, { timeout: 3000 }) : setTimeout(fn, 500);
+  const timer = setTimeout(() => {
+    for (const load of [
+      loadSettings,
+      loadAlbum,
+      loadArtist,
+      loadGenre,
+      loadBatch,
+    ])
+      later(() => void load().catch(() => {}));
+  }, 4000);
+  return () => clearTimeout(timer);
+}
+
+/** Settings are mounted from their first opening on (and stay, so the closing animation plays). */
+function Settings() {
+  const open = useUi((s) => s.settingsOpen);
+  const [ever, setEver] = useState(open);
+  if (open && !ever) setEver(true);
+  return ever ? (
+    <Suspense fallback={null}>
+      <SettingsDialog />
+    </Suspense>
+  ) : null;
+}
 
 const SHEET_HASH = `#${NOW_PLAYING_HASH}`;
 
 export default function App() {
   const location = useLocation();
-  const legacy = legacyRedirect(location.pathname, location.search, location.hash);
+  const legacy = legacyRedirect(
+    location.pathname,
+    location.search,
+    location.hash,
+  );
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const isMd = useMediaQuery(MD);
@@ -55,6 +120,7 @@ export default function App() {
 
   // FastMusike (Android): look for a newer build now and then; no-op on other platforms.
   useEffect(() => checkForUpdatesLater(), []);
+  useEffect(() => preloadScreens(), []);
 
   // FastMusike (Android): offline songs (resumes pending downloads) and the automatic Drive backup.
   useEffect(() => {
@@ -71,7 +137,10 @@ export default function App() {
       if (!info) return;
       const t = getT();
       if (!info.ytdlp.path) {
-        toast(t.toasts.ytdlpMissing, "error", { label: t.common.install, run: openSettings });
+        toast(t.toasts.ytdlpMissing, "error", {
+          label: t.common.install,
+          run: openSettings,
+        });
         return;
       }
       const latest = info.ytdlp.latest[info.ytdlp.channel];
@@ -82,7 +151,10 @@ export default function App() {
         } catch {
           /* private mode */
         }
-        toast(t.toasts.ytdlpUpdate(latest), "info", { label: t.common.update, run: openSettings });
+        toast(t.toasts.ytdlpUpdate(latest), "info", {
+          label: t.common.update,
+          run: openSettings,
+        });
       }
     }, 1500);
     return () => clearTimeout(t);
@@ -94,7 +166,8 @@ export default function App() {
   useEffect(() => {
     const el = main.current;
     if (!el) return;
-    const onScroll = () => scrollMemo.current.set(entryKey.current, el.scrollTop);
+    const onScroll = () =>
+      scrollMemo.current.set(entryKey.current, el.scrollTop);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
@@ -103,10 +176,14 @@ export default function App() {
   // A layout effect, so the scroll the old page's removal causes is already filed under the new entry.
   useLayoutEffect(() => {
     entryKey.current = location.key;
-    const saved = navigationType === "POP" ? scrollMemo.current.get(location.key) : undefined;
+    const saved =
+      navigationType === "POP"
+        ? scrollMemo.current.get(location.key)
+        : undefined;
     main.current?.scrollTo({ top: 0 });
     // Pages that keep their data (genre, artist) render in full right away, so one frame is enough.
-    if (saved) requestAnimationFrame(() => main.current?.scrollTo({ top: saved }));
+    if (saved)
+      requestAnimationFrame(() => main.current?.scrollTo({ top: saved }));
   }, [location.pathname]);
 
   const sheetOpen = !isMd && location.hash === SHEET_HASH;
@@ -118,7 +195,12 @@ export default function App() {
   };
 
   return (
-    <div className={cn("grain flex h-dvh flex-col bg-bg md:gap-2 md:p-2", desktop && "md:pt-0")}>
+    <div
+      className={cn(
+        "grain flex h-dvh flex-col bg-bg md:gap-2 md:p-2",
+        desktop && "md:pt-0",
+      )}
+    >
       {desktop && <TitleBar />}
       <div className="flex min-h-0 flex-1 md:gap-2">
         <Rail />
@@ -126,27 +208,43 @@ export default function App() {
           ref={main}
           className={cn(
             "scroll-area relative min-w-0 flex-1 overflow-y-auto md:rounded-[20px] md:bg-surface-1 md:ring-1 md:ring-line",
-            hasTrack ? "pb-[calc(152px+env(safe-area-inset-bottom))]" : "pb-[calc(88px+env(safe-area-inset-bottom))]",
+            hasTrack
+              ? "pb-[calc(152px+env(safe-area-inset-bottom))]"
+              : "pb-[calc(88px+env(safe-area-inset-bottom))]",
             "md:pb-0",
           )}
         >
           {legacy ? (
             <Navigate to={legacy} replace />
           ) : (
-            <Routes>
-              <Route path={paths.home} element={<Home />} />
-              <Route path={paths.search} element={<Search />} />
-              <Route path={paths.searchList} element={<BatchSearch />} />
-              <Route path="/search/genre/:id" element={<Genre />} />
-              <Route path="/search/artist/:id" element={<Artist />} />
-              <Route path="/search/album/:id" element={<Album />} />
-              <Route path={paths.library} element={<Library />} />
-              <Route path={paths.favorites} element={<Collection kind="favorites" />} />
-              <Route path={paths.history} element={<Collection kind="history" />} />
-              <Route path={paths.offline} element={<Collection kind="offline" />} />
-              <Route path="/playlist/:id" element={<Collection kind="playlist" />} />
-              <Route path="*" element={<Home />} />
-            </Routes>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route path={paths.home} element={<Home />} />
+                <Route path={paths.search} element={<Search />} />
+                <Route path={paths.searchList} element={<BatchSearch />} />
+                <Route path="/search/genre/:id" element={<Genre />} />
+                <Route path="/search/artist/:id" element={<Artist />} />
+                <Route path="/search/album/:id" element={<Album />} />
+                <Route path={paths.library} element={<Library />} />
+                <Route
+                  path={paths.favorites}
+                  element={<Collection kind="favorites" />}
+                />
+                <Route
+                  path={paths.history}
+                  element={<Collection kind="history" />}
+                />
+                <Route
+                  path={paths.offline}
+                  element={<Collection kind="offline" />}
+                />
+                <Route
+                  path="/playlist/:id"
+                  element={<Collection kind="playlist" />}
+                />
+                <Route path="*" element={<Home />} />
+              </Routes>
+            </Suspense>
           )}
         </main>
         {panelOpen && hasTrack && <SidePanel />}
@@ -168,7 +266,7 @@ export default function App() {
       <TrackMenu />
       <AddToPlaylistDialog />
       <ShortcutsDialog />
-      <SettingsDialog />
+      <Settings />
       <Toasts />
     </div>
   );

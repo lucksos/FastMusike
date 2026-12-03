@@ -1,9 +1,70 @@
 import { QueueIcon, XIcon } from "@phosphor-icons/react";
+import { memo } from "react";
+import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
+import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
+
+/** Height of a queue row: 40px cover + 6px padding above and below. */
+const QUEUE_ROW = 52;
+
+/**
+ * One queue row, memoized: the queue can hold hundreds of songs and the list re-renders whenever the current song
+ * or the queue changes; only the rows whose song or position changed are redrawn.
+ */
+const QueueRow = memo(function QueueRow({
+  track,
+  index,
+  isCurrent,
+  live,
+  onJump,
+  onRemove,
+}: {
+  track: Track;
+  index: number;
+  isCurrent: boolean;
+  live: boolean;
+  onJump: (i: number) => void;
+  onRemove: (i: number) => void;
+}) {
+  const t = useT();
+  return (
+    <li
+      className={cn(
+        "group relative flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface-3",
+        !isCurrent && "[contain-intrinsic-size:auto_52px] [content-visibility:auto]",
+      )}
+    >
+      <button type="button" onClick={() => onJump(index)} className="absolute inset-0 rounded-xl" aria-label={t.common.playX(track.title)} />
+      <Artwork src={track.thumb} className="pointer-events-none size-10 rounded-[8px]" />
+      <div className="pointer-events-none min-w-0 flex-1">
+        <p className={cn("truncate text-sm font-medium", isCurrent ? "text-accent-text" : "text-fg")}>{track.title}</p>
+        <p className="truncate text-xs text-fg-2">{track.artist}</p>
+      </div>
+      {isCurrent ? (
+        <Equalizer live={live} className="mr-2" />
+      ) : (
+        <>
+          <span className="pointer-events-none font-mono text-xs text-fg-3 tabular-nums group-hover:hidden">
+            {track.duration ? formatTime(track.duration) : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => onRemove(index)}
+            aria-label={t.queue.removeX(track.title)}
+            title={t.queue.remove}
+            className="relative z-10 hidden size-8 place-items-center rounded-full text-fg-2 hover:bg-surface-4 hover:text-fg group-hover:grid max-md:grid"
+          >
+            <XIcon size={16} />
+          </button>
+        </>
+      )}
+    </li>
+  );
+});
 
 export function QueueList({ compact = false }: { compact?: boolean }) {
   const t = useT();
@@ -17,7 +78,9 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
   const setAutoRadio = usePlayer((s) => s.setAutoRadio);
 
   const current = queue[index];
-  const upcoming = queue.slice(index + 1);
+  const upcomingCount = Math.max(0, queue.length - index - 1);
+  // Hundreds of songs: the first ones at once, the rest between frames.
+  const shown = useProgressive(upcomingCount, 14, 30);
 
   if (!current) {
     return (
@@ -31,58 +94,41 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
     );
   }
 
-  const row = (i: number, isCurrent: boolean) => {
-    const track = queue[i];
-    return (
-      <li key={`${track.id}-${i}`} className="group relative flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface-3">
-        <button type="button" onClick={() => jumpTo(i)} className="absolute inset-0 rounded-xl" aria-label={t.common.playX(track.title)} />
-        <Artwork src={track.thumb} className="pointer-events-none size-10 rounded-[8px]" />
-        <div className="pointer-events-none min-w-0 flex-1">
-          <p className={cn("truncate text-sm font-medium", isCurrent ? "text-accent-text" : "text-fg")}>{track.title}</p>
-          <p className="truncate text-xs text-fg-2">{track.artist}</p>
-        </div>
-        {isCurrent ? (
-          <Equalizer live={live} className="mr-2" />
-        ) : (
-          <>
-            <span className="pointer-events-none font-mono text-xs text-fg-3 tabular-nums group-hover:hidden">
-              {track.duration ? formatTime(track.duration) : ""}
-            </span>
-            <button
-              type="button"
-              onClick={() => removeAt(i)}
-              aria-label={t.queue.removeX(track.title)}
-              title={t.queue.remove}
-              className="relative z-10 hidden size-8 place-items-center rounded-full text-fg-2 hover:bg-surface-4 hover:text-fg group-hover:grid max-md:grid"
-            >
-              <XIcon size={16} />
-            </button>
-          </>
-        )}
-      </li>
-    );
-  };
-
   return (
     <div className={cn("flex flex-col gap-4", compact ? "" : "pb-4")}>
       <section>
         <h3 className="px-2 pb-1.5 text-xs font-medium text-fg-3">{t.queue.nowPlaying}</h3>
-        <ul>{row(index, true)}</ul>
+        <ul>
+          <QueueRow track={current} index={index} isCurrent live={live} onJump={jumpTo} onRemove={removeAt} />
+        </ul>
       </section>
 
       <section>
         <div className="flex items-center justify-between px-2 pb-1.5">
           <h3 className="text-xs font-medium text-fg-3">
-            {t.queue.upNext} <span className="font-mono">{upcoming.length}</span>
+            {t.queue.upNext} <span className="font-mono">{upcomingCount}</span>
           </h3>
-          {upcoming.length > 0 && (
+          {upcomingCount > 0 && (
             <button type="button" onClick={clearUpcoming} className="text-xs font-medium text-fg-2 hover:text-fg">
               {t.queue.clear}
             </button>
           )}
         </div>
-        {upcoming.length ? (
-          <ul>{upcoming.map((_, k) => row(index + 1 + k, false))}</ul>
+        {upcomingCount ? (
+          <ul>
+            {queue.slice(index + 1, index + 1 + shown).map((track, k) => (
+              <QueueRow
+                key={`${track.id}-${index + 1 + k}`}
+                track={track}
+                index={index + 1 + k}
+                isCurrent={false}
+                live={false}
+                onJump={jumpTo}
+                onRemove={removeAt}
+              />
+            ))}
+            {shown < upcomingCount && <li aria-hidden="true" style={{ height: pendingHeight(upcomingCount, shown, QUEUE_ROW) }} />}
+          </ul>
         ) : (
           <p className="px-2 text-sm text-fg-2">
             {t.queue.nothingQueued} {autoRadio ? t.queue.radioContinues : ""}
