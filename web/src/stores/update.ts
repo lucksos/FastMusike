@@ -12,8 +12,19 @@ interface UpdateState {
   info: UpdateInfo | null;
   /** 0..1 while downloading. */
   progress: number;
+  /** Why the last download or install failed, in the words shown to the user. */
+  failure: string;
   check: (manual?: boolean) => Promise<void>;
   install: () => Promise<void>;
+  openInBrowser: () => void;
+}
+
+/** The download's error, said plainly (Android's own message otherwise, so it can be reported). */
+function describe(e: unknown): string {
+  const t = getT();
+  const message = (e as { message?: string })?.message ?? "";
+  if (/trust anchor|certif|SSL|handshake/i.test(message)) return t.updates.certificate;
+  return message ? t.updates.failedWith(message) : t.updates.failed;
 }
 
 const LAST_CHECK = "musike:update-checked";
@@ -24,6 +35,7 @@ export const useUpdate = create<UpdateState>((set, get) => ({
   status: "idle",
   info: null,
   progress: 0,
+  failure: "",
 
   check: async (manual = false) => {
     if (!updater || get().status === "checking" || get().status === "downloading") return;
@@ -48,17 +60,23 @@ export const useUpdate = create<UpdateState>((set, get) => ({
   install: async () => {
     const { info, status } = get();
     if (!updater || !info || status === "downloading" || status === "opening") return;
-    set({ status: "downloading", progress: 0 });
+    set({ status: "downloading", progress: 0, failure: "" });
     try {
       const path = await updater.download(info, (progress) => set({ progress }));
       set({ status: "opening" });
       const { needsPermission } = await updater.install(path);
       // Android's installer takes over from here (or its permission screen, the first time).
       set({ status: needsPermission ? "needsPermission" : "available" });
-    } catch {
-      set({ status: "error" });
-      toast(getT().updates.failed, "error");
+    } catch (e) {
+      const failure = describe(e);
+      set({ status: "error", failure });
+      toast(failure, "error", { label: getT().updates.browser, run: () => get().openInBrowser() });
     }
+  },
+
+  openInBrowser: () => {
+    const { info } = get();
+    if (updater && info) void updater.openInBrowser(info).catch(() => toast(getT().updates.noBrowser, "error"));
   },
 }));
 

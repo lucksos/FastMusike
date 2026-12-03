@@ -158,6 +158,8 @@ export interface Updater {
   download(info: UpdateInfo, onProgress: (fraction: number) => void): Promise<string>;
   /** Hands the APK to Android's installer; `needsPermission` when the user must first allow installs from the app. */
   install(path: string): Promise<{ needsPermission: boolean }>;
+  /** Opens the APK's download address in the browser, for when the download fails inside the app. */
+  openInBrowser(info: UpdateInfo): Promise<void>;
 }
 
 export interface MusikeApi {

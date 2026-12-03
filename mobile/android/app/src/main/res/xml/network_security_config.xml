@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trust: the phone's own certificate authorities plus Mozilla's current list (res/raw/extra_roots.pem, from the
+  certifi package). Android 7 and other old phones lack newer roots (Let's Encrypt's ISRG Root X1 before 7.1.1,
+  Sectigo's 2021 roots, and others), so downloads from hosts that use them - such as GitHub's release files, where
+  the app's updates come from - failed there with "Trust anchor for certification path not found".
+  Only adds trust in public authorities; nothing else about connections changes.
+-->
+<network-security-config>
+    <base-config>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/extra_roots" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

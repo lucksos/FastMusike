@@ -7,7 +7,7 @@ import { useUpdate } from "../stores/update";
 /** Settings > Updates: FastMusike's own updates from GitHub (Android only; nothing is shown elsewhere). */
 export function UpdateSection() {
   const t = useT();
-  const { installed, status, info, progress, check, install } = useUpdate();
+  const { installed, status, info, progress, failure, check, install, openInBrowser } = useUpdate();
   if (!updater) return null;
 
   const busy = status === "checking" || status === "downloading" || status === "opening";
@@ -23,7 +23,7 @@ export function UpdateSection() {
             : status === "needsPermission"
               ? t.updates.needsPermission
               : status === "error"
-                ? t.updates.failed
+                ? failure || t.updates.failed
                 : info
                   ? t.updates.available(info.version)
                   : null;
@@ -56,6 +56,15 @@ export function UpdateSection() {
               className="h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-transform active:scale-95 disabled:opacity-60"
             >
               {t.updates.install}
+            </button>
+          ) : null}
+          {info && status === "error" && failure ? (
+            <button
+              type="button"
+              onClick={openInBrowser}
+              className="h-9 rounded-full px-4 text-[13px] font-medium text-fg ring-1 ring-line transition-colors hover:bg-surface-3"
+            >
+              {t.updates.browser}
             </button>
           ) : null}
           <button

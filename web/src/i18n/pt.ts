@@ -609,6 +609,11 @@ export const pt: Messages = {
     opening: "Abrindo o instalador",
     needsPermission: "Na tela que abriu, permita que o FastMusike instale apps e depois toque em Baixar e instalar de novo.",
     failed: "Não foi possível atualizar. Confira a conexão e tente de novo.",
+    failedWith: (reason) => `Não foi possível baixar a atualização (${reason}).`,
+    certificate:
+      "O Android deste aparelho não reconheceu o certificado de segurança do GitHub. Baixe pelo navegador e abra o arquivo baixado para instalar.",
+    browser: "Baixar pelo navegador",
+    noBrowser: "Nenhum navegador encontrado para abrir o download.",
     toast: (version) => `FastMusike ${version} disponível`,
     whatsNew: "Novidades",
   },

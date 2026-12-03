@@ -88,6 +88,24 @@ public class MusikeUpdaterPlugin extends Plugin {
         call.resolve(result);
     }
 
+    /** Opens the APK's address in the browser: the way out when the download fails inside the app. */
+    @PluginMethod
+    public void openInBrowser(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://github.com/")) {
+            call.reject("Invalid address");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No browser found", e);
+        }
+    }
+
     private File fetch(String address) throws Exception {
         File folder = new File(getContext().getCacheDir(), FOLDER);
         if (!folder.isDirectory() && !folder.mkdirs()) throw new Exception("Could not create the download folder");

@@ -22,6 +22,22 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.16 — atualização pelo app no Android 7
+
+**Problema resolvido**
+- No Android 7 o app via que havia atualização, mas o download dava erro. A causa provável: o arquivo da atualização
+  vem de um servidor do GitHub cujo certificado de segurança é assinado por autoridades mais novas que o Android 7. O
+  Android 7 não reconhecia esse certificado e recusava a conexão. A consulta de versão usa outro servidor do GitHub,
+  por isso funcionava.
+
+**O que mudou**
+- O app passou a levar a lista atual de autoridades de certificação da Mozilla (a mesma do Firefox), além das do
+  próprio aparelho. Isso só acrescenta autoridades públicas reconhecidas; o resto das conexões não muda.
+- Se o download falhar mesmo assim, a mensagem mostra o motivo real e aparece o botão **Baixar pelo navegador**, que
+  abre o download do APK no navegador.
+- Num aparelho que ainda está numa versão anterior, esta atualização precisa ser instalada uma vez pelo navegador. Daí
+  em diante, as próximas vêm pelo app.
+
 ## fast.15 — backup exportado saindo vazio
 
 **Problema resolvido**

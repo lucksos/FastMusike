@@ -615,6 +615,11 @@ export const en = {
     opening: "Opening the installer",
     needsPermission: "Allow FastMusike to install apps on the screen that just opened, then tap Download and install again.",
     failed: "The update couldn't be done. Check your connection and try again.",
+    failedWith: (reason: string) => `Couldn't download the update (${reason}).`,
+    certificate:
+      "This phone's Android didn't recognize GitHub's security certificate. Download it in the browser and open the downloaded file to install.",
+    browser: "Download in browser",
+    noBrowser: "No browser found to open the download.",
     toast: (version: string) => `FastMusike ${version} is available`,
     whatsNew: "What's new",
   },

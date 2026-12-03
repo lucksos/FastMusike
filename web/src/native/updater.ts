@@ -14,6 +14,7 @@ const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 interface UpdaterPlugin {
   download(options: { url: string }): Promise<{ path: string }>;
   install(options: { path: string }): Promise<{ needsPermission: boolean }>;
+  openInBrowser(options: { url: string }): Promise<void>;
   addListener(event: "progress", fn: (e: { received: number; total: number }) => void): Promise<PluginListenerHandle>;
 }
 const Native = registerPlugin<UpdaterPlugin>("MusikeUpdater");
@@ -76,6 +77,7 @@ const androidUpdater: Updater = {
   },
 
   install: (path) => Native.install({ path }),
+  openInBrowser: (info) => Native.openInBrowser({ url: info.url }),
 };
 
 /** iOS builds come from the same code but install through other means. */
