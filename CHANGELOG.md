@@ -1,0 +1,166 @@
+# FastMusike — histórico de mudanças
+
+O FastMusike é um fork do [Musike](https://github.com/Ernani1234/musike) (MIT) focado no **Android em aparelhos
+fracos**. O ponto de partida foi um Realme C21 (Helio G35, 4 GB de RAM), em que o Musike 1.5.1 ficava lento e picotava.
+O código dos outros apps (Windows, macOS, Linux, iPhone, web) continua no repositório e recebe as mudanças comuns, mas
+só o APK do Android é compilado e publicado.
+
+Cada push na `main` gera um APK assinado em [Releases](https://github.com/lucksos/FastMusike/releases) com a versão
+`1.5.1-fast.N`. O próprio app avisa e instala as atualizações (Ajustes › Atualizações).
+
+Resumo por tema, depois o detalhe versão por versão:
+
+| Tema | Onde está |
+|---|---|
+| Desempenho em aparelhos fracos | fast.2, fast.5, fast.9 |
+| Picotes e paradas na reprodução | fast.4, fast.6, fast.13 |
+| App separado com atualização automática | fast.2 |
+| Músicas offline, backup no Google Drive, "Salvar como" | fast.3, fast.8 |
+| "Salvar em" várias playlists, busca dentro da playlist | fast.7, fast.8 |
+| Identificar música (Shazam) com bloco nos Ajustes rápidos | fast.10 |
+| Importar playlists (YouTube, Spotify, Google Takeout, CSV/M3U/TXT) | fast.11, fast.12 |
+
+---
+
+## fast.13 — músicas que o YouTube só libera com login
+
+**Problema resolvido**
+- Algumas músicas falhavam com a mensagem do YouTube pedindo login, mesmo o app não tendo login. O motivo: o YouTube
+  recusa certos envios a quem não está logado (restrição de idade, verificação anti-robô) ou bloqueia o país.
+
+**O que mudou**
+- Quando o YouTube recusa, o app descobre título, artista e duração da música, busca **outro envio da mesma música**
+  (faixa do álbum, clipe, vídeo com letra) e toca o que bater em título, artista e duração. Ao vivo, remix e sped up
+  ficam de fora, e na dúvida ele não troca, para nunca tocar outra música no lugar.
+- A troca fica memorizada: da próxima vez ele vai direto ao envio que funciona. Downloads offline usam o mesmo envio.
+- Se nada servir, tenta o original com outro cliente do YouTube (ANDROID_VR) como último recurso.
+- Quando mesmo assim não toca, a mensagem explica em português ("só libera para conta logada…", "indisponível no seu
+  país…") em vez do "faça login" cru do YouTube, e o app pula para a próxima.
+
+## fast.12 — importação exata pelo Google Takeout
+
+**Novidades**
+- Arquivos com uma coluna de **ID de vídeo** importam a música exata, sem busca: o `music library songs.csv` do Google
+  Takeout (biblioteca do YouTube Music, com as curtidas) e os `<playlist>-videos.csv` de cada playlist. Os cabeçalhos
+  podem estar em qualquer idioma: a coluna é reconhecida pelo conteúdo.
+- Links do YouTube dentro de CSV, M3U ou TXT também viram músicas exatas.
+- Linhas que já têm título aparecem na hora; capa e duração chegam em seguida.
+- Abrir o `playlists.csv` do Takeout (que só lista as playlists) mostra um aviso explicando qual arquivo abrir.
+- Guia **Como importar** na própria tela: link do YouTube, Takeout, Exportify, outros arquivos e revisão.
+
+## fast.11 — importar playlists de outros serviços
+
+**Novidades**
+- **Link de playlist** do YouTube ou YouTube Music, colado na Busca ou em "Lista ou importar": traz todas as músicas,
+  na ordem. Funciona com playlists públicas ou não listadas.
+- **Abrir arquivo**: CSV do Exportify (Spotify), TuneMyMusic, Soundiiz, conversores ou planilhas (vírgula, ponto e
+  vírgula ou tab), M3U e TXT. Cada música é buscada e a versão é escolhida por título, artista e **duração**.
+- **Sem o limite de 50** na importação (até 5000 músicas), com barra de progresso e lista que aparece aos poucos.
+- **Conferir duvidosas**: filtro que mostra só os casos incertos (duração diferente em mais de 15 s, título ou artista
+  que não batem) e o que não foi encontrado, para revisar antes de salvar.
+- Ao salvar, o nome da lista original já vem preenchido para a nova playlist.
+- Playlists e favoritos aceitam até 5000 músicas por vez (antes, 500).
+
+## fast.10 — Identificar música (Shazam)
+
+**Novidades**
+- Reconhecimento de música no próprio aparelho: o microfone grava em 16 kHz, o app calcula a assinatura de áudio do
+  Shazam (portada do SongRec, GPL-3.0; ver `NOTICE.md`) e pergunta ao Shazam em 4, 8 e 12 s. Só a assinatura é
+  enviada, nunca o áudio. Gratuito e sem chave.
+- **Bloco "Identificar música" nos Ajustes rápidos**: abre um cartão pequeno por cima da tela atual, com Tocar e
+  Salvar em playlist. Fechar o cartão continua ouvindo, e o resultado chega como notificação com os mesmos botões.
+- Botão de microfone na Busca, tela de escuta e lista **Identificadas** na Biblioteca (tocar, salvar, remover,
+  limpar). Entra nos backups.
+
+## fast.9 — mais fluidez
+
+**Problemas resolvidos** (medido com a CPU 6× mais lenta)
+- Abertura do app: 1,9 s → 0,9–1,3 s até a primeira tela.
+- Digitar na busca de uma lista de 220 músicas: até 257 ms por tecla → 86 ms.
+- Abrir uma fila de 219 músicas: 279 ms → 60–77 ms.
+
+**O que mudou**
+- Salvamentos da biblioteca agrupados (o histórico espera 2 s e vai junto) e JSON compacto no Android.
+- Fila com linhas memorizadas, primeiras na hora e o resto entre quadros.
+- Busca na lista reaproveita as linhas em vez de recriá-las.
+- Capas dos cartões em ~320 px em vez de 544/1280 px.
+- Ajustes, álbum, artista, gênero e busca em lista carregam no primeiro uso (pré-carregados em segundo plano).
+
+## fast.8 — busca dentro da playlist; backups com a lista offline
+
+**Novidades**
+- Campo **Buscar nesta lista** em playlists, favoritas, histórico e baixadas (a partir de 8 músicas). Ignora acentos
+  e maiúsculas, mostra "n de total", e tocar um resultado toca a lista inteira a partir dele.
+- Backups (arquivo e Google Drive) levam também a lista das músicas offline (não o áudio). Ao restaurar em outro
+  aparelho, o app oferece baixar de novo. Outras versões do Musike ignoram esse campo.
+
+## fast.7 — "Salvar em" várias playlists
+
+**Novidades**
+- No menu de qualquer música, **Adicionar ou remover de playlists** abre uma lista com Favoritas e todas as playlists,
+  marcadas onde a música já está, como no Spotify. Marque e desmarque à vontade e aplique tudo de uma vez.
+
+## fast.6 — reprodução parando entre músicas
+
+**Problema resolvido**
+- A música às vezes parava ao terminar, em vez de passar para a próxima. Com o áudio tocando de forma nativa, a página
+  fica em silêncio e o Android podia congelar o processo da WebView em segundo plano, justamente quem carregava a
+  próxima música.
+
+**O que mudou**
+- A próxima música é entregue ao ExoPlayer com antecedência e começa sozinha, sem intervalo. O app se atualiza
+  depois (fila, histórico, notificação).
+- O processo que desenha o app mantém prioridade enquanto a música toca, e não é congelado nem encerrado.
+
+## fast.5 — playlists grandes abrindo rápido
+
+**Problema resolvido**
+- Playlists de 100–200 músicas demoravam a abrir. Abrir uma de 220: ~1000 ms → ~300 ms (CPU 6× mais lenta).
+
+**O que mudou**
+- A lista desenha a primeira tela na hora e o resto em pequenos lotes, sem mexer na barra de rolagem.
+- Linhas fora da tela não são desenhadas.
+- Tocar uma música não redesenha mais a playlist inteira.
+
+## fast.4 — fim dos picotes na reprodução
+
+**Problema resolvido**
+- Picotes curtos no áudio. A WebView decodifica o som no mesmo processo que desenha a interface, então qualquer
+  momento de esforço virava um corte.
+
+**O que mudou**
+- O Android passou a tocar pelo **ExoPlayer** (Media3): threads próprias, buffer de 30–120 s, foco de áudio nativo,
+  músicas offline tocadas direto do arquivo.
+- Ajustes › Desempenho permite voltar ao motor da WebView, se precisar.
+
+## fast.3 — músicas offline, backup no Google Drive, "Salvar como"
+
+**Novidades**
+- **Músicas offline**: baixe músicas soltas ou listas inteiras para a pasta do app na memória interna ou no cartão SD.
+  Os arquivos ficam escondidos dos outros tocadores (extensão própria e `.nomedia`). Lista "Baixadas", selo na
+  linha, e Ajustes › Músicas offline (armazenamento, espaço, mover, fila de downloads).
+- **Backup no Google Drive**, na área oculta do app (`drive.appdata`): backup manual, automático quando playlists ou
+  favoritas mudam (no máximo a cada 30 min), restauração pela tela de importação. Mantém os 10 mais recentes.
+- **Exportar** abre o "Salvar como" do Android, para escolher a pasta, em vez de compartilhar com outros apps.
+
+**Problema resolvido**
+- O modo leve automático passou a reconhecer aparelhos só com núcleos econômicos (Helio G35 e parecidos).
+
+## fast.2 — primeira versão do FastMusike
+
+**Problemas resolvidos**
+- App lento em aparelhos fracos:
+  - o motor do YouTube (youtubei.js) carrega depois da primeira tela, em arquivo separado;
+  - a posição da música fica num estado próprio, sem redesenhar a tela inteira a cada segundo nem quando o app está
+    em segundo plano;
+  - o estado do player só é salvo quando muda;
+  - a consulta de favoritas é instantânea;
+  - a animação de carregamento ficou mais leve.
+
+**Novidades**
+- **Modo de desempenho** (Ajustes › Desempenho): automático, leve ou completo. O automático liga o modo leve em
+  aparelhos fracos.
+- **App separado** (`app.fastmusike.android`, nome FastMusike): instala ao lado do Musike original, com chave de
+  assinatura própria.
+- **Atualização pelo próprio app**: avisa quando sai versão nova e instala o APK da última Release do GitHub.
+- **Compilação automática**: cada push na `main` verifica os tipos, compila e publica o APK assinado como Release.

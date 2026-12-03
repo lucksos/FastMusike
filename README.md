@@ -1,3 +1,21 @@
+> [!NOTE]
+> **Este é o FastMusike**, um fork do [Musike](https://github.com/Ernani1234/musike) focado no **Android em aparelhos
+> fracos**. Baixe o APK em [Releases](https://github.com/lucksos/FastMusike/releases/latest); depois, o próprio app
+> avisa e instala as atualizações.
+>
+> **O que o FastMusike tem a mais:**
+> - desempenho: modo leve automático, abertura do app e de playlists grandes ~3× mais rápida;
+> - reprodução nativa (ExoPlayer), sem picotes nem paradas entre músicas;
+> - quando o YouTube pede login ou bloqueia o país, toca outro envio da mesma música;
+> - músicas offline na memória interna ou no cartão SD, escondidas dos outros tocadores;
+> - backup no Google Drive (área oculta do app) e exportação com "Salvar como";
+> - "Salvar em" várias playlists de uma vez e busca dentro da playlist;
+> - Identificar música (Shazam), com bloco nos Ajustes rápidos;
+> - importação de playlists: link do YouTube/YouTube Music, CSV do Spotify (Exportify), Google Takeout, TuneMyMusic,
+>   M3U e TXT, sem limite de 50 músicas.
+>
+> Tudo o que mudou, versão por versão: **[CHANGELOG.md](CHANGELOG.md)**. O resto deste README é o do Musike original.
+
 <div align="center">
 
 <img src="desktop/build/icon.png" width="96" alt="Musike logo: three equalizer bars forming an M" />
