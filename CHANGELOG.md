@@ -22,6 +22,32 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.17 — sincronização entre aparelhos e "continuar de onde parou"
+
+**Novidades** (precisam do Backup no Google Drive conectado nos aparelhos, com a mesma conta Google)
+- **Sincronizar playlists e favoritas** (Ajustes › Backup no Google Drive, ligado por padrão). Os aparelhos ficam
+  iguais. Não é "a última cópia vence": cada aparelho lembra como estava na última sincronização e junta as mudanças
+  dos dois lados. Uma música adicionada num aparelho e outra removida no outro valem as duas, e o que foi apagado
+  num aparelho não volta pelo outro.
+  - Playlist renomeada nos dois: fica o nome do aparelho que sincronizou por último.
+  - Playlist apagada num aparelho mas alterada no outro depois: ela fica, para nunca perder músicas.
+  - Na primeira sincronização de um aparelho nada é apagado: as duas bibliotecas se juntam, e playlists com o
+    mesmo nome viram uma só.
+  - Antes de uma sincronização tirar músicas ou playlists de um aparelho, o app faz um backup no Drive de como ele
+    estava.
+  - Sincroniza ao abrir o app, ao voltar para ele, a cada 5 minutos com ele aberto e 15 s depois de uma mudança.
+    Também há o botão **Sincronizar agora**.
+  - O histórico (tocadas recentemente) continua separado em cada aparelho.
+- **Continuar de onde parou**: cada aparelho grava no Drive o que está tocando (fila, música e posição) quando a
+  música troca ou pausa, a cada minuto tocando e ao sair do app. Ao abrir o app no outro aparelho, aparece um cartão
+  "Continuar do *aparelho*" com a música e o ponto; um toque retoma dali. Só aparece se o outro aparelho tocou depois
+  deste.
+- Os arquivos de sincronização ficam na mesma área oculta do Drive e não entram na lista de backups.
+
+**Fica para depois**
+- Controle remoto em tempo real (tocar num aparelho pelo outro, como o Spotify Connect): o Drive não avisa o outro
+  aparelho na hora, então isso precisaria de um servidor próprio.
+
 ## fast.16 — atualização pelo app no Android 7
 
 **Problema resolvido**

@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { useDrive } from "../stores/drive";
+import { useSync } from "../stores/sync";
 import { offerImport } from "./BackupSection";
 
 /** Settings > Google Drive backup: connect, back up now, automatic backups, and restore through the import flow. */
 export function DriveSection() {
   const t = useT();
   const d = useDrive();
+  const sync = useSync();
   const [picking, setPicking] = useState(false);
   if (!d.available) return null;
 
@@ -47,6 +49,50 @@ export function DriveSection() {
               </span>
               <input type="checkbox" checked={d.auto} onChange={(e) => d.setAuto(e.target.checked)} className="size-5 accent-[var(--accent)]" />
             </label>
+
+            {sync.available && (
+              <div className="flex flex-col gap-3 border-t border-line pt-3">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <span>
+                    <span className="block text-sm font-medium">{t.sync.playlists}</span>
+                    <span className="block text-xs text-fg-2">{t.sync.playlistsBody}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={sync.playlists}
+                    onChange={(e) => sync.setPlaylists(e.target.checked)}
+                    className="size-5 shrink-0 accent-[var(--accent)]"
+                  />
+                </label>
+                {sync.playlists && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-fg-2">
+                      {sync.syncing ? `${t.sync.syncing}…` : sync.lastSync ? t.sync.last(when(new Date(sync.lastSync).toISOString())) : t.sync.never}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={sync.syncing}
+                      onClick={() => void sync.syncNow(true)}
+                      className={cn(button, "shrink-0 text-fg")}
+                    >
+                      {t.sync.now}
+                    </button>
+                  </div>
+                )}
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <span>
+                    <span className="block text-sm font-medium">{t.sync.handoff}</span>
+                    <span className="block text-xs text-fg-2">{t.sync.handoffBody}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={sync.handoff}
+                    onChange={(e) => sync.setHandoff(e.target.checked)}
+                    className="size-5 shrink-0 accent-[var(--accent)]"
+                  />
+                </label>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy} onClick={() => void d.backupNow()} className={cn(button, "bg-accent text-accent-ink ring-0")}>

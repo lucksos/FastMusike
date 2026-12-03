@@ -33,6 +33,7 @@ async function call(url: string, init: RequestInit = {}): Promise<Response> {
 }
 
 const FIELDS = "id,name,modifiedTime,size";
+const BACKUP_PREFIX = "fastmusike-backup-";
 const toBackup = (f: { id: string; name: string; modifiedTime: string; size?: string }): DriveBackup => ({
   id: f.id,
   name: f.name,
@@ -53,11 +54,33 @@ export const androidDrive: DriveBackend = {
     await CapacitorHttp.post({ url: `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(current)}` }).catch(() => {});
   },
 
+  /** The backups only: the folder also holds the sync file and the "continue listening" files. */
   async list() {
-    const q = new URLSearchParams({ spaces: "appDataFolder", fields: `files(${FIELDS})`, orderBy: "modifiedTime desc", pageSize: "50" });
+    return androidDrive.files(BACKUP_PREFIX);
+  },
+
+  async files(prefix) {
+    const q = new URLSearchParams({
+      spaces: "appDataFolder",
+      // A whole file name ("fastmusike-sync.json") is looked up exactly; anything else as the start of names.
+      q: `name ${prefix.endsWith(".json") ? "=" : "contains"} '${prefix.replace(/'/g, "")}' and trashed = false`,
+      fields: `files(${FIELDS})`,
+      orderBy: "modifiedTime desc",
+      pageSize: "100",
+    });
     const res = await call(`${API}?${q}`);
     const { files = [] } = (await res.json()) as { files?: { id: string; name: string; modifiedTime: string; size?: string }[] };
-    return files.map(toBackup);
+    // "contains" matches words anywhere in the name: keep only names that really start with the prefix.
+    return files.filter((f) => f.name.startsWith(prefix)).map(toBackup);
+  },
+
+  async update(id, json) {
+    const res = await call(`${UPLOAD}/${encodeURIComponent(id)}?uploadType=media&fields=${FIELDS}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: json,
+    });
+    return toBackup((await res.json()) as { id: string; name: string; modifiedTime: string; size?: string });
   },
 
   async upload(name, json) {

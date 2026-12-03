@@ -78,6 +78,12 @@ public class MusikeDevicePlugin extends Plugin {
         result.put("cores", cores);
         result.put("sdk", Build.VERSION.SDK_INT);
         result.put("littleCoresOnly", littleOnly);
+        // How other phones name this one ("Realme RMX3201") when offering to continue what played here.
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        if (!maker.isEmpty() && model.toLowerCase().startsWith(maker.toLowerCase())) maker = "";
+        if (!maker.isEmpty()) maker = Character.toUpperCase(maker.charAt(0)) + maker.substring(1);
+        result.put("model", (maker + " " + model).trim());
         call.resolve(result);
     }
 }

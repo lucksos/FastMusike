@@ -26,6 +26,7 @@ import { PlayerBar } from "./components/PlayerBar";
 import { Rail } from "./components/Rail";
 import { TitleBar } from "./components/TitleBar";
 import { desktop } from "./lib/desktop";
+import { HandoffCard } from "./components/HandoffCard";
 import { Toasts } from "./components/Toasts";
 import { TrackMenu } from "./components/TrackMenu";
 import { FloatingVideo, Theater } from "./components/Video";
@@ -39,6 +40,7 @@ import { usePlayer } from "./player/player";
 import { useLibrary } from "./stores/library";
 import { openSettings, useSystem } from "./stores/system";
 import { startDriveBackups } from "./stores/drive";
+import { startSync } from "./stores/sync";
 import { useIdentify } from "./stores/identify";
 import { useOffline } from "./stores/offline";
 import { checkForUpdatesLater } from "./stores/update";
@@ -131,7 +133,12 @@ export default function App() {
   useEffect(() => {
     void useOffline.getState().init();
     useIdentify.getState().init();
-    return startDriveBackups();
+    const stopBackups = startDriveBackups();
+    const stopSync = startSync();
+    return () => {
+      stopBackups();
+      stopSync();
+    };
   }, []);
 
   // "Identified" list asked for from a notification (Identify song).
@@ -283,6 +290,7 @@ export default function App() {
       <ShortcutsDialog />
       <Settings />
       <IdentifySheet />
+      <HandoffCard />
       <Toasts />
     </div>
   );

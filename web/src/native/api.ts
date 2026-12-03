@@ -1,11 +1,11 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
-import { ApiError, type MusikeApi, type SystemInfo } from "../lib/apiTypes";
+import { ApiError, type MusikeApi, type SyncBridge, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
 import { androidAudioBridge, audioEngine, setAudioEngine } from "./audio";
@@ -162,6 +162,23 @@ export const offline = android
     )
   : null;
 export const drive = android ? androidDrive : null;
+
+/** MusikeDevicePlugin.java, for this phone's name. */
+const DeviceInfo = registerPlugin<{ info(): Promise<{ model?: string }> }>("MusikeDevice");
+
+export const syncBridge: SyncBridge | null = android
+  ? {
+      read: async () => {
+        const lib = await library.getLibrary();
+        return { favorites: lib.favorites, playlists: lib.playlists };
+      },
+      replace: async (favorites, playlists) => {
+        const lib = await library.getLibrary();
+        await library.importLibrary({ favorites, playlists, history: lib.history }, "replace");
+      },
+      deviceName: async () => (await DeviceInfo.info().catch(() => ({ model: "" }))).model || "Android",
+    }
+  : null;
 
 export const audioBridge = androidAudioBridge();
 export { identify } from "./identify";

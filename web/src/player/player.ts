@@ -39,6 +39,8 @@ interface PlayerState {
   autoRadio: boolean;
 
   playList: (tracks: Track[], start?: number) => void;
+  /** Takes over a queue from where another phone stopped (FastMusike's "continue listening"). */
+  playFrom: (tracks: Track[], index: number, position: number) => void;
   playTrack: (track: Track) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
@@ -447,6 +449,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
         set({ queue: tracks.slice(), original: null });
         load(start);
       }
+    },
+
+    playFrom: (tracks, index, position) => {
+      if (!tracks.length) return;
+      const at = Math.min(Math.max(0, index), tracks.length - 1);
+      set({ queue: tracks.slice(), original: null, shuffle: false });
+      load(at, { startAt: Math.max(0, position), autoplay: true });
     },
 
     playTrack: (track) => {

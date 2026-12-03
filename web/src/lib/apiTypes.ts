@@ -112,6 +112,20 @@ export interface DriveBackend {
   upload(name: string, json: string): Promise<DriveBackup>;
   download(id: string): Promise<string>;
   remove(id: string): Promise<void>;
+  /** Files of the app folder whose name starts with `prefix` (sync and "continue listening" files), newest first. */
+  files(prefix: string): Promise<DriveBackup[]>;
+  /** Replaces a file's content. */
+  update(id: string, json: string): Promise<DriveBackup>;
+}
+
+/** Native side of the sync between phones (FastMusike on Android). */
+export interface SyncBridge {
+  /** This phone's playlists and favorites as stored. */
+  read(): Promise<{ favorites: Track[]; playlists: Playlist[] }>;
+  /** Replaces them (the history stays). */
+  replace(favorites: Track[], playlists: Playlist[]): Promise<void>;
+  /** "Realme RMX3201": how other phones name this one. */
+  deviceName(): Promise<string>;
 }
 
 /** A song recognized by listening (Shazam), before it is looked up on YouTube Music. */

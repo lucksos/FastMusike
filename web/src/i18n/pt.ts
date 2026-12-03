@@ -552,6 +552,22 @@ export const pt: Messages = {
     hiddenNote: "Ficam na pasta do próprio FastMusike, escondidas dos outros tocadores. Desinstalar o app apaga essa pasta.",
   },
 
+  sync: {
+    playlists: "Sincronizar playlists e favoritas",
+    playlistsBody:
+      "Mantém iguais nos seus aparelhos com esta conta Google. Junta as mudanças dos dois lados em vez de sobrescrever; o histórico fica em cada aparelho.",
+    syncing: "Sincronizando",
+    last: (when) => `Última sincronização: ${when}`,
+    never: "Ainda não sincronizou",
+    now: "Sincronizar agora",
+    done: "Playlists sincronizadas",
+    failed: "Não foi possível sincronizar agora. Tente de novo daqui a pouco.",
+    handoff: "Continuar de onde parou",
+    handoffBody: "Ao abrir o app, oferece continuar a música e a fila que tocavam no outro aparelho, do ponto em que parou.",
+    continueFrom: (device) => `Continuar do ${device}`,
+    continue: "Continuar",
+    notNow: "Agora não",
+  },
   drive: {
     title: "Backup no Google Drive",
     body: "Guarda playlists, favoritas e histórico numa área oculta do seu Drive, que só o FastMusike consegue abrir.",

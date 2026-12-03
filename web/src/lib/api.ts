@@ -12,6 +12,7 @@ import {
   type IdentifyBackend,
   type OfflineBackend,
   type SystemMedia,
+  type SyncBridge,
   type Updater,
 } from "./apiTypes";
 import type { AlbumCard, AlbumPage, ArtistPage, Genre, GenreArtist, GenrePage, Library, Playlist, Track } from "./types";
@@ -119,6 +120,8 @@ export const audioBridge: { postMessage(message: unknown): void } | null = null;
 /** Choosing between the native player and the WebView's <audio> (Android only). */
 export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
 export const drive: DriveBackend | null = null;
+/** Syncing playlists between phones through Drive: FastMusike on Android only. */
+export const syncBridge: SyncBridge | null = null;
 /** Identify song by listening: FastMusike on Android only. */
 export const identify: IdentifyBackend | null = null;
 

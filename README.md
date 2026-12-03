@@ -9,6 +9,7 @@
 > - quando o YouTube pede login ou bloqueia o país, toca outro envio da mesma música;
 > - músicas offline na memória interna ou no cartão SD, escondidas dos outros tocadores;
 > - backup no Google Drive (área oculta do app) e exportação com "Salvar como";
+> - playlists e favoritas sincronizadas entre aparelhos e "continuar de onde parou" em outro aparelho;
 > - "Salvar em" várias playlists de uma vez e busca dentro da playlist;
 > - Identificar música (Shazam), com bloco nos Ajustes rápidos;
 > - importação de playlists: link do YouTube/YouTube Music, CSV do Spotify (Exportify), Google Takeout, TuneMyMusic,

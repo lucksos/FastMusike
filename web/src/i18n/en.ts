@@ -558,6 +558,22 @@ export const en = {
     hiddenNote: "Kept in FastMusike's own folder, hidden from other music players. Uninstalling FastMusike deletes that folder.",
   },
 
+  sync: {
+    playlists: "Sync playlists and favorites",
+    playlistsBody:
+      "Keeps them the same on your phones with this Google account. Joins the changes from both sides instead of overwriting; the history stays on each phone.",
+    syncing: "Syncing",
+    last: (when: string) => `Last sync: ${when}`,
+    never: "Not synced yet",
+    now: "Sync now",
+    done: "Playlists synced",
+    failed: "Couldn't sync right now. Try again in a little while.",
+    handoff: "Continue where you left off",
+    handoffBody: "When the app opens, offers to continue the song and queue that were playing on the other phone, from where they stopped.",
+    continueFrom: (device: string) => `Continue from ${device}`,
+    continue: "Continue",
+    notNow: "Not now",
+  },
   drive: {
     title: "Google Drive backup",
     body: "Keeps your playlists, favorites and history in a hidden area of your Drive that only FastMusike can open.",
