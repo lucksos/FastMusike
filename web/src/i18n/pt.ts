@@ -251,7 +251,7 @@ export const pt: Messages = {
   },
 
   batch: {
-    title: "Buscar lista ou importar",
+    title: "Lista ou importar",
     simple: "Busca simples",
     label: 'Escreva as músicas separadas por vírgula (ou uma por linha). Dá para incluir o artista: "Evidências Chitãozinho".',
     placeholder: "Ex.: Evidências, Trem-Bala, Garota de Ipanema",
@@ -268,8 +268,52 @@ export const pt: Messages = {
     emptyBody:
       "O Musike busca cada uma e já seleciona o melhor resultado. Confira, troque o que vier errado e depois toque, favorite ou mande tudo para uma playlist.",
     openFile: "Abrir arquivo",
-    fileHint:
-      "Para trazer do Spotify: exporte a playlist em CSV no exportify.app e abra o arquivo aqui. Também serve CSV do TuneMyMusic, do Soundiiz e de outros conversores, além de M3U e TXT (uma música por linha). Do YouTube ou YouTube Music, cole o link da playlist.",
+    fileHint: "Também dá para abrir um arquivo de outro serviço ou colar o link de uma playlist do YouTube.",
+    takeoutIndex:
+      "Este é o playlists.csv do Takeout, que só lista as suas playlists. Abra o arquivo de uma delas: \"<nome da playlist>-videos.csv\", na mesma pasta.",
+    gone: "Vídeo removido ou indisponível",
+    helpTitle: "Como importar (guia rápido)",
+    help: [
+      {
+        head: "Do YouTube ou YouTube Music: cole o link",
+        body: [
+          "Copie o link de uma playlist (Compartilhar › Copiar link) e cole aqui ou na Busca. Vem tudo, na ordem, sem adivinhação.",
+          "A playlist precisa ser pública ou não listada. \"Músicas curtidas\" e outras listas automáticas da sua conta são privadas: para elas, use o Google Takeout (abaixo).",
+        ],
+      },
+      {
+        head: "Suas curtidas e playlists do YouTube Music: Google Takeout",
+        body: [
+          "Em takeout.google.com, desmarque tudo e marque só \"YouTube e YouTube Music\". No botão dos dados incluídos, deixe só a biblioteca de músicas e as playlists. Formato .zip.",
+          "Quando o e-mail chegar, baixe e extraia o .zip (o seletor de arquivos não abre o que está dentro de um .zip). Tudo fica na pasta \"YouTube e YouTube Music\".",
+          "\"music library songs.csv\" (pasta de músicas): a sua biblioteca inteira, com as curtidas. Traz ID, título, álbum e artista: as músicas aparecem na hora e as capas e durações chegam em seguida.",
+          "Pasta playlists: um arquivo \"<nome>-videos.csv\" por playlist. Só traz o ID de cada vídeo: o app consulta música por música (exato, mas leva uns minutos numa lista grande). O nome da playlist vem do nome do arquivo.",
+          "Não abra o \"playlists.csv\": ele só lista as playlists, sem músicas.",
+        ],
+      },
+      {
+        head: "Do Spotify: Exportify",
+        body: [
+          "Abra exportify.app no navegador, entre com o Spotify (acesso só de leitura) e toque em Export na playlist. Sai um CSV com o nome da playlist.",
+          "Abra o CSV aqui. Cada música é buscada e o app escolhe a versão pelo título, artista e duração, evitando ao vivo, remix e sped up.",
+        ],
+      },
+      {
+        head: "De outros lugares",
+        body: [
+          "CSV do TuneMyMusic, do Soundiiz, de conversores ou de uma planilha (vírgula, ponto e vírgula ou tab). Precisa de uma linha de cabeçalho com título e, se tiver, artista e duração.",
+          "M3U/M3U8 com #EXTINF, e TXT com uma música (ou um link do YouTube) por linha.",
+        ],
+      },
+      {
+        head: "Depois de importar",
+        body: [
+          "A barra mostra o progresso. Arquivos e links não têm o limite de 50 (até 5000 músicas).",
+          "\"Conferir duvidosas\" mostra só o que pode estar errado: duração diferente em mais de 15 s, título ou artista que não batem, e o que não foi achado. Troque, desmarque ou toque em Tentar de novo.",
+          "Ao mandar para playlist, o nome da lista original já vem preenchido.",
+        ],
+      },
+    ],
     playlistLink: "Link de playlist do YouTube",
     importLink: "Importar playlist",
     readingLink: "Lendo a playlist…",

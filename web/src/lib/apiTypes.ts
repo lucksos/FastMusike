@@ -172,6 +172,8 @@ export interface MusikeApi {
   searchAlbums(q: string, signal?: AbortSignal): Promise<AlbumCard[]>;
   /** Every song of a public or unlisted YouTube / YouTube Music playlist, to import it. */
   ytPlaylist(id: string, signal?: AbortSignal): Promise<{ id: string; title: string; tracks: Track[] }>;
+  /** One song by its video id, or null when the video is gone (imports that list only ids, like Google Takeout). */
+  trackInfo(id: string, signal?: AbortSignal): Promise<Track | null>;
   /** The music video matching a song, or null when YouTube has none. */
   videoFor(t: Track): Promise<Track | null>;
   prepare(id: string, signal?: AbortSignal): Promise<Prepared>;

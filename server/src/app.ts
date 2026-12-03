@@ -6,7 +6,7 @@ import { ALBUM_ID, album, ARTIST_ID, artist, GENRE_ID, genre, genreArtists, genr
 import { config } from "./config.js";
 import * as library from "./library.js";
 import { fileStorage } from "./libraryFile.js";
-import { playlist } from "./playlist.js";
+import { playlist, trackInfo } from "./playlist.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { proxyStream, serveFile } from "./stream.js";
 import { langOf, msg, tr } from "./i18n.js";
@@ -117,6 +117,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   /** A YouTube / YouTube Music playlist read whole, for importing it. */
   app.get("/api/yt-playlist/:plid", async (req) => playlist((req.params as { plid: string }).plid, langOf(req)));
+
+  /** One song by its video id (imports that list only ids). */
+  app.get("/api/track-info/:id", async (req) => ({ track: await trackInfo(videoId(req.params), langOf(req)) }));
 
   app.get("/api/search/albums", async (req) => {
     const { q } = req.query as { q?: string };

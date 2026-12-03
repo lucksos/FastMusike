@@ -3,12 +3,22 @@ import type { Track } from "./types";
 
 /** A song as another service lists it: what to search for, and what the right result should look like. */
 export interface Wanted {
+  /** Can be empty when the file gives only the video id (Google Takeout's playlist files). */
   title: string;
   /** All credited artists, as written ("A, B"). Empty when the source didn't say. */
   artist: string;
   album?: string;
   /** Seconds; 0 when unknown. The best clue between the studio track and live, remix or sped-up uploads. */
   duration: number;
+  /** The YouTube video itself, when the file names it (Google Takeout, links): imported exactly, nothing searched. */
+  videoId?: string;
+}
+
+/** A file that can't be imported as it is, with the reason to show. */
+export class ImportFileError extends Error {
+  constructor(readonly kind: "takeoutIndex") {
+    super(kind);
+  }
 }
 
 /** What an imported file brought: the songs, and a name for the playlist they came from. */
@@ -99,32 +109,81 @@ function seconds(value: string, header: string): number {
   return /\bms\b|milli/.test(header) || n > 10_000 ? Math.round(n / 1000) : Math.round(n);
 }
 
-/** Which column holds what, from the header row. Ids and links ("Track URI", "Spotify - id") are never the title. */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** "dQw4w9WgXcQ", or the id inside a YouTube / YouTube Music link to one video. */
+export function videoIdOf(cell: string): string | null {
+  const v = cell.trim();
+  if (VIDEO_ID.test(v)) return v;
+  if (!/youtu\.?be/.test(v)) return null;
+  try {
+    const url = new URL(v);
+    const id = url.hostname === "youtu.be" ? url.pathname.slice(1, 12) : url.searchParams.get("v");
+    return id && VIDEO_ID.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The column most of whose cells are video ids or video links: Google Takeout's "Video ID" (in any language). */
+function videoColumn(data: string[][]): number {
+  const sample = data.slice(0, 50);
+  const width = Math.max(0, ...sample.map((r) => r.length));
+  for (let i = 0; i < width; i++) {
+    const cells = sample.map((r) => (r[i] ?? "").trim()).filter(Boolean);
+    // Short words ("Queen", "Intro") can look like ids by accident: most of the column has to.
+    if (cells.length && cells.filter((c) => videoIdOf(c)).length >= cells.length * 0.8) return i;
+  }
+  return -1;
+}
+
+/** Takeout's "playlists.csv" lists the playlists themselves (their ids), not songs. */
+const isPlaylistIndex = (data: string[][]) => {
+  const cells = data.slice(0, 20).map((r) => (r[0] ?? "").trim()).filter(Boolean);
+  return cells.length > 0 && cells.every((c) => /^(PL|OLAK5uy_|RDCLAK|LM$|LL$|WL$)[\w-]*$/.test(c));
+};
+
+/**
+ * Which column holds what, from the header row (in English or Portuguese, as Takeout writes it in the account's
+ * language). Ids and links ("Track URI", "Spotify - id") are never the title.
+ */
 function columns(header: string[]) {
   const h = header.map((x) => fold(x).replace(/[^a-z0-9()]+/g, " ").trim());
-  const skip = (x: string) => /\b(uri|url|id|ids|link|isrc|image|popularity|date|added|genres?|label)\b/.test(x);
-  const find = (...tests: RegExp[]) => {
+  const skip = (x: string) => /\b(uri|url|id|ids|link|isrc|image|popularity|date|added|genres?|label|timestamp|data)\b/.test(x);
+  const find = (exclude: RegExp | null, ...tests: RegExp[]) => {
     for (const test of tests) {
-      const i = h.findIndex((x) => !skip(x) && test.test(x));
+      const i = h.findIndex((x) => !skip(x) && !(exclude && exclude.test(x)) && test.test(x));
       if (i >= 0) return i;
     }
     return -1;
   };
+  // Takeout puts each artist in a column of its own ("Artist Name 1", "Artist Name 2"…): read them all.
+  const artists = h.flatMap((x, i) => (!skip(x) && /\bartist/.test(x) && !/\balbum\b/.test(x) ? [i] : []));
   return {
-    title: find(/^(track|song)( name| title)?$/, /^(title|name|titulo|nome|musica|faixa)$/, /\b(track|song) (name|title)\b/, /\b(title|titulo)\b/),
-    artist: find(/^artist(s| name| names| name\(s\))?$/, /^artistas?$/, /\bartist/, /\bartista/),
-    album: find(/^album( name| title)?$/, /^(album|disco)\b(?!.*artist)/),
-    duration: find(/\b(duration|length|duracao|tempo)\b/, /^time$/),
-    playlist: find(/\bplaylist\b/),
+    title: find(
+      /\b(album|artist|artista|playlist)\b/,
+      /^(track|song)( name| title)?$/,
+      /^(title|name|titulo|nome|musica|faixa)$/,
+      /\b(track|song) (name|title)\b/,
+      /\b(title|titulo)\b/,
+    ),
+    artists,
+    album: find(/\bartist/, /^album( name| title)?$/, /\b(album|disco)\b/),
+    duration: find(null, /\b(duration|length|duracao|tempo)\b/, /^time$/),
+    playlist: find(null, /\bplaylist\b/),
   };
 }
 
 function fromTable(rows: string[][], fallbackName: string): ImportedFile {
-  const [header = [], ...data] = rows;
+  let [header = [], ...data] = rows;
+  if (isPlaylistIndex(data)) throw new ImportFileError("takeoutIndex");
   const col = columns(header);
+  const video = videoColumn(data);
+  // No header at all, just ids or links: the first line is a song too.
+  if (video >= 0 && videoIdOf(header[video] ?? "")) data = rows;
   const cell = (row: string[], i: number) => (i >= 0 ? (row[i] ?? "").trim() : "");
-  // No title column: a headerless list. Each row's cells together are what to search for.
-  if (col.title < 0) {
+  // Neither titles nor ids: a headerless list. Each row's cells together are what to search for.
+  if (col.title < 0 && video < 0) {
     return {
       name: fallbackName,
       items: rows.map((r) => ({ title: r.map((c) => c.trim()).filter(Boolean).join(" "), artist: "", duration: 0 })).filter((w) => w.title),
@@ -135,12 +194,13 @@ function fromTable(rows: string[][], fallbackName: string): ImportedFile {
     .map(
       (r): Wanted => ({
         title: cell(r, col.title),
-        artist: cell(r, col.artist),
+        artist: col.artists.map((i) => cell(r, i)).filter(Boolean).join(", "),
         album: cell(r, col.album) || undefined,
         duration: col.duration >= 0 ? seconds(cell(r, col.duration), durationHeader) : 0,
+        videoId: videoIdOf(cell(r, video)) ?? undefined,
       }),
     )
-    .filter((w) => w.title);
+    .filter((w) => w.title || w.videoId);
   const listName = data.map((r) => cell(r, col.playlist)).find(Boolean);
   return { name: listName || fallbackName, items };
 }
@@ -152,6 +212,9 @@ function fromM3u(text: string, fallbackName: string): ImportedFile {
   for (const line of text.split(/\r?\n/)) {
     const playlist = /^#PLAYLIST:(.+)/.exec(line);
     if (playlist) name = playlist[1]!.trim();
+    // The entry's location: a YouTube link names the song exactly.
+    const last = items[items.length - 1];
+    if (!line.startsWith("#") && last && !last.videoId) last.videoId = videoIdOf(line) ?? undefined;
     const info = /^#EXTINF:(-?\d+)[^,]*,(.*)$/.exec(line);
     if (!info) continue;
     const [, secs, label = ""] = info;
@@ -162,17 +225,19 @@ function fromM3u(text: string, fallbackName: string): ImportedFile {
         : { title: label.trim(), artist: "", duration: Math.max(0, Number(secs)) },
     );
   }
-  return { name, items: items.filter((w) => w.title) };
+  return { name, items: items.filter((w) => w.title || w.videoId) };
 }
 
 /**
  * Reads a playlist exported by another service or tool. Understands CSV/TSV with a header row (Exportify for
- * Spotify, TuneMyMusic, Soundiiz, playlist converters, a spreadsheet), M3U with song info, and plain text with one
- * song per line.
+ * Spotify, TuneMyMusic, Soundiiz, playlist converters, a spreadsheet, Google Takeout's YouTube Music files), M3U
+ * with song info, and plain text with one song (or one YouTube link) per line.
+ * Throws ImportFileError for files that list something else (Takeout's index of playlists).
  */
 export function parseImportFile(fileName: string, raw: string): ImportedFile {
   const text = raw.replace(/^﻿/, "");
-  const base = fileName.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+  // Takeout names each playlist's file "<playlist>-videos.csv".
+  const base = fileName.replace(/\.[^.]+$/, "").replace(/-videos$/i, "").replace(/[_]+/g, " ").trim();
   let result: ImportedFile;
   if (/^#EXTM3U/.test(text) || /\.m3u8?$/i.test(fileName)) result = fromM3u(text, base);
   else if (/\.(csv|tsv)$/i.test(fileName) || /[,;\t]/.test(text.split(/\r?\n/, 1)[0] ?? "")) {
@@ -184,7 +249,10 @@ export function parseImportFile(fileName: string, raw: string): ImportedFile {
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean)
-        .map((title) => ({ title, artist: "", duration: 0 })),
+        .map((line): Wanted => {
+          const videoId = videoIdOf(line);
+          return videoId ? { title: "", artist: "", duration: 0, videoId } : { title: line, artist: "", duration: 0 };
+        }),
     };
   }
   return { name: result.name.slice(0, 80), items: result.items.slice(0, MAX_IMPORT) };

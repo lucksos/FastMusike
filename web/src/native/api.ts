@@ -89,6 +89,11 @@ export const api: MusikeApi = {
     }, signal),
   searchAlbums: (q, signal) => call(async () => (await yt()).searchAlbums(q.trim().slice(0, 200), getLang()), signal),
   ytPlaylist: (id, signal) => call(async () => (await yt()).playlist(id, getLang()), signal),
+  trackInfo: (id, signal) =>
+    call(async () => {
+      if (!VIDEO_ID.test(id)) throw fail(400, "invalidVideoId");
+      return (await yt()).trackInfo(id, getLang());
+    }, signal),
   videoFor: (t) => call(async () => (await yt()).findVideoFor(t.id, t.title, t.artist, t.duration)),
   prepare: (id, signal) =>
     call(async () => {

@@ -257,7 +257,7 @@ export const en = {
   },
 
   batch: {
-    title: "Search a list or import",
+    title: "List or import",
     simple: "Simple search",
     label: 'Write the songs separated by commas (or one per line). You can add the artist: "Bohemian Rhapsody Queen".',
     placeholder: "E.g. Bohemian Rhapsody, Hotel California, Smells Like Teen Spirit",
@@ -274,8 +274,52 @@ export const en = {
     emptyBody:
       "Musike searches for each one and picks the best match. Check them, swap any that came out wrong, then play, favorite or send them all to a playlist.",
     openFile: "Open file",
-    fileHint:
-      "Importing from Spotify: export the playlist as CSV at exportify.app and open the file here. CSV from TuneMyMusic, Soundiiz and other converters works too, and so do M3U and TXT (one song per line). From YouTube or YouTube Music, paste the playlist's link.",
+    fileHint: "You can also open a file from another service or paste a YouTube playlist link.",
+    takeoutIndex:
+      "This is Takeout's playlists.csv, which only lists your playlists. Open one playlist's file instead: \"<playlist name>-videos.csv\", in the same folder.",
+    gone: "Video removed or unavailable",
+    helpTitle: "How to import (quick guide)",
+    help: [
+      {
+        head: "From YouTube or YouTube Music: paste the link",
+        body: [
+          "Copy a playlist's link (Share › Copy link) and paste it here or in Search. Every song comes, in order, nothing guessed.",
+          "The playlist must be public or unlisted. \"Liked music\" and your account's other automatic lists are private: for those, use Google Takeout (below).",
+        ],
+      },
+      {
+        head: "Your YouTube Music likes and playlists: Google Takeout",
+        body: [
+          "At takeout.google.com, deselect all and tick only \"YouTube and YouTube Music\". In the included-data button, keep only the music library and the playlists. Format .zip.",
+          "When the email arrives, download and extract the .zip (the file picker can't open what's inside a .zip). Everything is in the \"YouTube and YouTube Music\" folder.",
+          "\"music library songs.csv\" (music folder): your whole library, likes included. It has id, title, album and artist: songs show at once, covers and lengths follow.",
+          "playlists folder: one \"<name>-videos.csv\" per playlist. It only has each video's id: the app looks songs up one by one (exact, but it takes a few minutes for a big list). The playlist's name comes from the file name.",
+          "Don't open \"playlists.csv\": it only lists the playlists, no songs.",
+        ],
+      },
+      {
+        head: "From Spotify: Exportify",
+        body: [
+          "Open exportify.app in the browser, sign in with Spotify (read-only access) and tap Export on the playlist. You get a CSV named after the playlist.",
+          "Open the CSV here. Each song is searched and the version is picked by title, artist and length, avoiding live, remix and sped-up uploads.",
+        ],
+      },
+      {
+        head: "From elsewhere",
+        body: [
+          "CSV from TuneMyMusic, Soundiiz, converters or a spreadsheet (comma, semicolon or tab). It needs a header line with the title and, if there are, artist and length.",
+          "M3U/M3U8 with #EXTINF, and TXT with one song (or one YouTube link) per line.",
+        ],
+      },
+      {
+        head: "After importing",
+        body: [
+          "The bar shows progress. Files and links have no 50-song limit (up to 5000 songs).",
+          "\"Check uncertain\" shows only what may be wrong: length more than 15 s off, title or artist that don't match, and what wasn't found. Swap, untick or tap Retry.",
+          "When sending to a playlist, the original list's name is filled in.",
+        ],
+      },
+    ],
     playlistLink: "YouTube playlist link",
     importLink: "Import playlist",
     readingLink: "Reading the playlist…",

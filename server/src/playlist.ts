@@ -2,7 +2,7 @@ import type { Lang } from "./i18n.js";
 import { msg } from "./i18n.js";
 import { text, toTrack, withClient } from "./search.js";
 import type { Track } from "./types.js";
-import { HttpError } from "./types.js";
+import { HttpError, VIDEO_ID } from "./types.js";
 
 /** A YouTube / YouTube Music playlist id ("PL…", "OLAK5uy_…", "RDCLAK…"), optionally with YouTube Music's "VL" prefix. */
 export const PLAYLIST_ID = /^[A-Za-z0-9_-]{12,80}$/;
@@ -83,4 +83,24 @@ export async function playlist(rawId: string, lang: Lang): Promise<PlaylistPage>
   const found = (await fromMusic(id, lang).catch(() => null)) ?? (await fromYouTube(id, lang).catch(() => null));
   if (!found) throw new HttpError(404, msg("playlistUnavailable"));
   return found;
+}
+
+/**
+ * One song by its video id, as YouTube Music shows it (title, artists, album, length, square cover): for imports
+ * that list only ids, like the playlist files of Google Takeout. Null when the video is gone or unavailable.
+ * Uses the "up next" panel (one request, no player and no bot check), whose first item is the song itself.
+ */
+export async function trackInfo(id: string, lang: Lang): Promise<Track | null> {
+  if (!VIDEO_ID.test(id)) throw new HttpError(400, msg("invalidVideoId"));
+  let panel: any;
+  try {
+    panel = await withClient((yt) => yt.music.getUpNext(id, false), lang);
+  } catch (e) {
+    // youtubei.js says so when YouTube has no queue for the id: a removed or private video.
+    if (/queue was empty|invalid|not found/i.test((e as Error)?.message ?? "")) return null;
+    throw e;
+  }
+  const items: any[] = Array.isArray(panel?.contents) ? panel.contents : [];
+  const item = items.find((i) => (i?.video_id ?? i?.id) === id);
+  return item ? toTrack(item, "song") : null;
 }

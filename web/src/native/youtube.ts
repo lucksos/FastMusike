@@ -12,6 +12,6 @@ export {
   genres,
   searchAlbums,
 } from "../../../server/src/browse";
-export { playlist } from "../../../server/src/playlist";
+export { playlist, trackInfo } from "../../../server/src/playlist";
 export { findVideoFor, radio, search, suggestions } from "../../../server/src/search";
 export { forgetUrl, resolveAudio } from "./streams";

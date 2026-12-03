@@ -4,6 +4,7 @@ import {
   CaretDownIcon,
   CheckIcon,
   FileArrowUpIcon,
+  InfoIcon,
   ListBulletsIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
@@ -17,7 +18,7 @@ import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { api } from "../lib/api";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
-import { parseImportFile, playlistIdFromUrl, queryOf, rankFor, type ImportedFile, type Wanted } from "../lib/importList";
+import { ImportFileError, parseImportFile, playlistIdFromUrl, queryOf, rankFor, type ImportedFile, type Wanted } from "../lib/importList";
 import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
@@ -54,8 +55,10 @@ interface Entry {
   selected: boolean;
   /** Even the best result may be another recording: worth a look before saving. */
   doubtful?: boolean;
-  /** Read from a YouTube playlist: the song itself, nothing guessed. */
+  /** Read from a YouTube playlist, or by its video id: the song itself, nothing guessed. */
   exact?: boolean;
+  /** Shown already from the file's own data; its cover and length are still being fetched. */
+  refining?: boolean;
 }
 
 interface BatchState {
@@ -83,15 +86,28 @@ const useBatch = create<BatchState>((set, get) => {
   const lookup = async (id: number, i: number) => {
     const entry = get().entries[i];
     if (!entry) return;
-    get().update(i, { status: "loading" });
+    const videoId = entry.want?.videoId;
+    // A row with the file's own title stays on screen while its details arrive; the others show as loading.
+    const provisional = !!(videoId && entry.want?.title);
+    if (!provisional) get().update(i, { status: "loading" });
     try {
+      if (videoId) {
+        // The file names the video: ask for that song, nothing to search or guess.
+        const track = await api.trackInfo(videoId);
+        if (id !== runId) return;
+        const now = get().entries[i];
+        if (track) {
+          get().update(i, { status: "ok", options: [track], pick: 0, exact: true, refining: false, selected: now?.status === "ok" ? now.selected : true });
+        } else get().update(i, provisional ? { refining: false } : { status: "empty", options: [], selected: false });
+        return;
+      }
       const results = await api.search(entry.want ? queryOf(entry.want) : entry.query, "song");
       if (id !== runId) return;
       const { options, doubtful } = entry.want ? rankFor(results, entry.want) : { options: results, doubtful: false };
       const top = options.slice(0, OPTIONS);
       get().update(i, top.length ? { status: "ok", options: top, pick: 0, selected: true, doubtful } : { status: "empty", options: top, selected: false });
     } catch {
-      if (id === runId) get().update(i, { status: "error", selected: false });
+      if (id === runId) get().update(i, provisional ? { refining: false } : { status: "error", selected: false });
     }
   };
 
@@ -130,16 +146,15 @@ const useBatch = create<BatchState>((set, get) => {
     },
     runFile: async (file) => {
       const id = start(
-        file.items.map(
-          (want): Entry => ({
-            query: [want.title, want.artist].filter(Boolean).join(" · "),
-            want,
-            status: "loading",
-            options: [],
-            pick: 0,
-            selected: false,
-          }),
-        ),
+        file.items.map((want): Entry => {
+          const query = [want.title, want.artist].filter(Boolean).join(" · ") || `youtu.be/${want.videoId}`;
+          // Google Takeout's library file has the video id and the title: show the song at once, exact, and
+          // fetch its square cover and length behind it.
+          if (want.videoId && want.title) {
+            return { query, want, status: "ok", options: [fromFile(want)], pick: 0, selected: true, exact: true, refining: true };
+          }
+          return { query, want, status: "loading", options: [], pick: 0, selected: false };
+        }),
         file.name,
       );
       await searchAll(id);
@@ -161,6 +176,18 @@ const useBatch = create<BatchState>((set, get) => {
       }
     },
   };
+});
+
+/** A song from a file that names its video, made from the file's own columns until YouTube's details arrive. */
+const fromFile = (w: Wanted): Track => ({
+  id: w.videoId!,
+  title: w.title,
+  artist: w.artist,
+  album: w.album,
+  duration: w.duration,
+  thumb: `https://i.ytimg.com/vi/${w.videoId}/mqdefault.jpg`,
+  art: `https://i.ytimg.com/vi/${w.videoId}/hq720.jpg`,
+  kind: "song",
 });
 
 /** The chosen track of each found (or only each selected) entry, without repeats: two names can find the same song. */
@@ -188,7 +215,7 @@ export default function BatchSearch() {
   const terms = playlistId ? [] : parseList(text);
   const chosen = pickedTracks(entries, true);
   const found = pickedTracks(entries, false);
-  const done = entries.reduce((n, e) => n + (e.status === "loading" ? 0 : 1), 0);
+  const done = entries.reduce((n, e) => n + (e.status === "loading" || e.refining ? 0 : 1), 0);
   const pending = done < entries.length;
   const allSelected = found.length > 0 && entries.every((e) => e.status !== "ok" || e.selected);
   const imported = entries.some((e) => e.want || e.exact);
@@ -218,8 +245,8 @@ export default function BatchSearch() {
       setText("");
       toast(t.batch.fromFile(parsed.name, parsed.items.length));
       void runFile(parsed);
-    } catch {
-      toast(t.batch.fileFailed, "error");
+    } catch (e) {
+      toast(e instanceof ImportFileError ? t.batch.takeoutIndex : t.batch.fileFailed, "error");
     }
   };
 
@@ -310,6 +337,25 @@ export default function BatchSearch() {
           </button>
         </div>
         <p className="text-[13px] leading-snug text-fg-3">{t.batch.fileHint}</p>
+        <details className="group rounded-[16px] bg-surface-2 ring-1 ring-line">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <InfoIcon size={18} className="shrink-0 text-accent-text" />
+            <span className="flex-1">{t.batch.helpTitle}</span>
+            <CaretDownIcon size={14} className="text-fg-3 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            {t.batch.help.map((section) => (
+              <section key={section.head}>
+                <h3 className="text-[13px] font-semibold">{section.head}</h3>
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-snug text-fg-2">
+                  {section.body.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </details>
       </form>
 
       {link === "loading" && (
@@ -408,7 +454,9 @@ const EntryRow = memo(function EntryRow({ entry, index }: { entry: Entry; index:
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium">{entry.query}</span>
-          <span className="block text-[13px] text-fg-2">{entry.status === "empty" ? t.batch.notFound : t.batch.failed}</span>
+          <span className="block text-[13px] text-fg-2">
+            {entry.status === "error" ? t.batch.failed : entry.want?.videoId ? t.batch.gone : t.batch.notFound}
+          </span>
         </span>
         <button
           type="button"
