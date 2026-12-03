@@ -1,7 +1,8 @@
 import { ArrowsMergeIcon, DownloadSimpleIcon, SwapIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { createBackup, downloadBackup, readBackup, restoreBackup, summarize, type Backup } from "../lib/backup";
+import { createBackup, downloadBackup, missingOffline, readBackup, restoreBackup, summarize, type Backup } from "../lib/backup";
+import { useOffline } from "../stores/offline";
 import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { toast } from "../stores/ui";
@@ -19,6 +20,7 @@ export function BackupSection() {
   const pending = usePendingImport((s) => s.pending);
   const [mode, setMode] = useState<Mode>("merge");
   const [withSettings, setWithSettings] = useState(true);
+  const [redownload, setRedownload] = useState(true);
   const [busy, setBusy] = useState<"export" | "import" | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const t = useT();
@@ -27,6 +29,7 @@ export function BackupSection() {
   useEffect(() => {
     setMode("merge");
     setConfirmReplace(false);
+    setRedownload(true);
   }, [pending]);
 
   const onExport = async () => {
@@ -61,7 +64,10 @@ export function BackupSection() {
     if (mode === "replace" && !confirmReplace) return setConfirmReplace(true);
     setBusy("import");
     try {
+      const toFetch = redownload ? missingOffline(pending.backup) : [];
       const r = await restoreBackup(pending.backup, mode, withSettings);
+      // The songs that were offline on the other phone: queued again here (the audio isn't in the backup).
+      if (toFetch.length) useOffline.getState().download(toFetch);
       const parts = [
         r.playlistsAdded && t.backup.newPlaylists(r.playlistsAdded),
         r.playlistsMerged && t.backup.updatedPlaylists(r.playlistsMerged),
@@ -164,6 +170,13 @@ export function BackupSection() {
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg-2">
               <input type="checkbox" checked={withSettings} onChange={(e) => setWithSettings(e.target.checked)} className="size-4 accent-[var(--accent)]" />
               {t.backup.applySettings}
+            </label>
+          )}
+
+          {missingOffline(pending.backup).length > 0 && (
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg-2">
+              <input type="checkbox" checked={redownload} onChange={(e) => setRedownload(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+              {t.backup.redownload(missingOffline(pending.backup).length)}
             </label>
           )}
 

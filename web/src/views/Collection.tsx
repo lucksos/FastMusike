@@ -7,8 +7,10 @@ import {
   PlayIcon,
   ShuffleIcon,
   TrashIcon,
+  XIcon,
 } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+import { filterTracks } from "../lib/match";
 import { Link, useNavigate, useParams } from "react-router";
 import { Cover, type CoverKind } from "../components/Cover";
 import { NamePlaylistDialog } from "../components/Dialogs";
@@ -47,6 +49,8 @@ export default function Collection({ kind }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [confirmRemoveDownloads, setConfirmRemoveDownloads] = useState(false);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const offlineOn = useOffline((s) => s.available);
   const offlineEntries = useOffline((s) => s.entries);
   const offlineQueue = useOffline((s) => s.queue);
@@ -108,6 +112,7 @@ export default function Collection({ kind }: Props) {
   const total = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
   // The queue holds exactly these tracks, so this collection is the current playback context.
   const isThisPlaying = sameTracks(tracks, queue);
+  const shown = deferredQuery.trim() ? filterTracks(tracks, deferredQuery) : tracks;
   const playing = isThisPlaying && (status === "playing" || status === "loading");
 
   return (
@@ -170,9 +175,38 @@ export default function Collection({ kind }: Props) {
         )}
       </div>
 
+      {tracks.length >= 8 && (
+        <div className="px-4 pb-2 md:px-6">
+          <label className="flex h-10 items-center gap-2 rounded-full bg-surface-2 px-4 ring-1 ring-line focus-within:ring-accent">
+            <MagnifyingGlassIcon size={17} className="shrink-0 text-fg-3" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              placeholder={t.collection.findIn}
+              aria-label={t.collection.findIn}
+              enterKeyHint="search"
+              className="min-w-0 flex-1 bg-transparent text-[15px] placeholder:text-fg-3 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <>
+                <span className="shrink-0 font-mono text-xs text-fg-3 tabular-nums">{t.collection.found(shown.length, tracks.length)}</span>
+                <button type="button" onClick={() => setQuery("")} aria-label={t.search.clear} className="grid size-7 shrink-0 place-items-center rounded-full text-fg-2 hover:text-fg">
+                  <XIcon size={15} weight="bold" />
+                </button>
+              </>
+            )}
+          </label>
+        </div>
+      )}
+
       <div className="px-2 md:px-3">
-        {tracks.length > 0 ? (
-          <TrackList tracks={tracks} playlistId={playlist?.id} showAlbum />
+        {tracks.length > 0 && shown.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-fg-2">{t.collection.nothingFound(query.trim())}</p>
+        ) : tracks.length > 0 ? (
+          // Filtered: playing a row plays the whole list from that song.
+          <TrackList tracks={shown} context={shown === tracks ? undefined : tracks} playlistId={playlist?.id} showAlbum />
         ) : (
           <EmptyState
             icon={<MagnifyingGlassIcon size={28} />}

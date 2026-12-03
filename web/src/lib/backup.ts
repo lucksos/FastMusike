@@ -2,9 +2,10 @@ import { getLang, getT, isLang, useI18n } from "../i18n";
 import { usePlayer } from "../player/player";
 import { cleanAppearance, currentAppearance, useAppearance, type Appearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
+import { useOffline } from "../stores/offline";
 import { useUi } from "../stores/ui";
 import { api, saveFile, type ImportResult } from "./api";
-import type { Library } from "./types";
+import type { Library, Track } from "./types";
 
 /**
  * Portable backup of a Musike instance: the library plus a few preferences.
@@ -16,6 +17,11 @@ export interface Backup {
   exportedAt: string;
   app: string;
   library: Library;
+  /**
+   * FastMusike: the songs that were kept on the phone for offline listening (not the audio itself), so a restore
+   * on another phone can download them again. Other Musike versions ignore it.
+   */
+  offline?: Track[];
   settings?: {
     theme?: "dark" | "light";
     lang?: string;
@@ -27,6 +33,18 @@ export interface Backup {
   };
 }
 
+const offlineTracks = (): Track[] =>
+  Object.values(useOffline.getState().entries)
+    .sort((a, b) => b.at - a.at)
+    .map((e) => e.track);
+
+/** The downloaded songs listed in a backup that aren't on this phone (only where offline songs exist). */
+export function missingOffline(backup: Backup): Track[] {
+  const { available, entries } = useOffline.getState();
+  if (!available || !Array.isArray(backup.offline)) return [];
+  return backup.offline.filter((t) => t && typeof t.id === "string" && typeof t.title === "string" && !entries[t.id]);
+}
+
 export async function createBackup(): Promise<Backup> {
   const library = await api.library();
   const p = usePlayer.getState();
@@ -36,6 +54,7 @@ export async function createBackup(): Promise<Backup> {
     exportedAt: new Date().toISOString(),
     app: `Musike ${__APP_VERSION__}`,
     library: { favorites: library.favorites, playlists: library.playlists, history: library.history },
+    ...(offlineTracks().length ? { offline: offlineTracks() } : {}),
     settings: {
       theme: useUi.getState().theme,
       lang: getLang(),
@@ -69,12 +88,14 @@ export async function readBackup(file: File): Promise<Backup> {
 
 export function summarize(backup: Backup) {
   const lib = backup.library;
+  const offline = Array.isArray(backup.offline) ? backup.offline.length : 0;
   const playlists = Array.isArray(lib.playlists) ? lib.playlists : [];
   return {
     playlists: playlists.length,
     playlistTracks: playlists.reduce((n, p) => n + (Array.isArray(p.tracks) ? p.tracks.length : 0), 0),
     favorites: Array.isArray(lib.favorites) ? lib.favorites.length : 0,
     history: Array.isArray(lib.history) ? lib.history.length : 0,
+    offline,
     exportedAt: new Date(backup.exportedAt),
   };
 }

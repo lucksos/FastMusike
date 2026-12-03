@@ -76,6 +76,9 @@ export const en = {
   },
 
   collection: {
+    findIn: "Find in this list",
+    found: (n: number, total: number) => `${n} of ${total}`,
+    nothingFound: (q: string) => `Nothing matching "${q}" in this list.`,
     labelPlaylist: "Playlist",
     labelFavorites: "Collection",
     labelHistory: "History",
@@ -421,6 +424,7 @@ export const en = {
     replaceTitle: "Replace everything",
     replaceBody: "Deletes the current library and makes it exactly like the backup.",
     applySettings: "Also apply appearance, language and player preferences",
+    redownload: (n: number) => `Download again the ${n === 1 ? "song that was" : `${n} songs that were`} kept offline`,
     confirmReplace: 'This deletes your current playlists, favorites and history. Tap "Replace now" to confirm.',
     replace: "Replace",
     replaceNow: "Replace now",

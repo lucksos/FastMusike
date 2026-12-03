@@ -128,7 +128,16 @@ export function TrackList({ tracks, context, playlistId, showAlbum: albumWanted 
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
   const showAlbum = useAppearance((s) => s.albumColumn) && albumWanted;
-  const play = useCallback((i: number) => playList(context ?? tracks, i), [playList, context, tracks]);
+  // With a context (the whole playlist behind a filtered view, or behind a short preview), playing a row plays the
+  // context from that song.
+  const play = useCallback(
+    (i: number) => {
+      if (!context) return playList(tracks, i);
+      const j = context.indexOf(tracks[i]!);
+      playList(context, j >= 0 ? j : 0);
+    },
+    [playList, context, tracks],
+  );
   const shown = useProgressive(tracks.length);
   return (
     <div>

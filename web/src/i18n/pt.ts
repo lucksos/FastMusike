@@ -71,6 +71,9 @@ export const pt: Messages = {
   },
 
   collection: {
+    findIn: "Buscar nesta lista",
+    found: (n, total) => `${n} de ${total}`,
+    nothingFound: (q) => `Nada com "${q}" nesta lista.`,
     labelPlaylist: "Playlist",
     labelFavorites: "Coleção",
     labelHistory: "Histórico",
@@ -415,6 +418,7 @@ export const pt: Messages = {
     replaceTitle: "Substituir tudo",
     replaceBody: "Apaga a biblioteca atual e deixa exatamente como no backup.",
     applySettings: "Aplicar também aparência, idioma e preferências do player",
+    redownload: (n) => `Baixar de novo as ${n === 1 ? "1 música que estava" : `${n} músicas que estavam`} offline`,
     confirmReplace: 'Isso apaga suas playlists, favoritas e histórico atuais. Toque em "Substituir agora" para confirmar.',
     replace: "Substituir",
     replaceNow: "Substituir agora",
