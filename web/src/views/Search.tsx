@@ -25,6 +25,7 @@ import { paths } from "../lib/routes";
 import type { AlbumCard, Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { useIdentify } from "../stores/identify";
+import { playlistIdFromUrl } from "../lib/importList";
 import { parseList } from "./BatchSearch";
 
 const RECENT_KEY = "musike:recent-searches";
@@ -84,8 +85,10 @@ export default function Search() {
   const playTrack = usePlayer((s) => s.playTrack);
 
   const linkId = videoIdFromUrl(text);
+  // A playlist link ("…/playlist?list=…", or a song played from one): offer to import the whole list.
+  const listId = playlistIdFromUrl(text);
   // "a, b, c" probably means three songs; offer to search each one (titles can have commas, so only offer).
-  const listTerms = linkId || !text.includes(",") ? [] : parseList(text);
+  const listTerms = linkId || listId || !text.includes(",") ? [] : parseList(text);
 
   const setGenresOpen = (open: boolean) => {
     genresOpenMemo = open;
@@ -105,7 +108,7 @@ export default function Search() {
 
   // Search as you type, debounced.
   useEffect(() => {
-    if (linkId || text.trim() === q) return;
+    if (linkId || listId || text.trim() === q) return;
     const timer = setTimeout(() => setQuery(text), 380);
     return () => clearTimeout(timer);
   }, [text]);
@@ -140,7 +143,7 @@ export default function Search() {
 
   useEffect(() => {
     const term = text.trim();
-    if (!term || linkId) return setSuggestions([]);
+    if (!term || linkId || listId) return setSuggestions([]);
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       api
@@ -152,7 +155,7 @@ export default function Search() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [text, linkId]);
+  }, [text, linkId, listId]);
 
   useEffect(() => {
     if (!linkId) return setLinkTrack(null);
@@ -253,6 +256,18 @@ export default function Search() {
             )}
           </div>
         </form>
+
+        {listId && (
+          <Link
+            to={paths.searchList}
+            state={{ text }}
+            className="flex items-center gap-3 rounded-[16px] bg-accent-soft px-4 py-3 text-sm ring-1 ring-line transition-colors hover:bg-surface-3"
+          >
+            <ListBulletsIcon size={20} className="shrink-0 text-accent-text" />
+            <span className="min-w-0 flex-1 font-medium">{t.search.importPlaylist}</span>
+            <ArrowRightIcon size={18} className="shrink-0 text-fg-2" />
+          </Link>
+        )}
 
         {listTerms.length > 1 && (
           <Link

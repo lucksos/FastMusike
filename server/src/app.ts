@@ -6,6 +6,7 @@ import { ALBUM_ID, album, ARTIST_ID, artist, GENRE_ID, genre, genreArtists, genr
 import { config } from "./config.js";
 import * as library from "./library.js";
 import { fileStorage } from "./libraryFile.js";
+import { playlist } from "./playlist.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { proxyStream, serveFile } from "./stream.js";
 import { langOf, msg, tr } from "./i18n.js";
@@ -13,6 +14,9 @@ import { presentJob, startJob, systemInfo, type Channel } from "./system.js";
 import { refreshTools, type Tools } from "./tools.js";
 import { HttpError, VIDEO_ID } from "./types.js";
 import { downloadHd, pruneCache, resolveStreams } from "./ytdlp.js";
+
+/** Room for a whole imported playlist (thousands of songs) in one request. */
+const BIG_BODY = 8 * 1024 * 1024;
 
 function videoId(params: unknown): string {
   const id = (params as { id?: string }).id ?? "";
@@ -111,6 +115,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
     return album(alid, langOf(req));
   });
 
+  /** A YouTube / YouTube Music playlist read whole, for importing it. */
+  app.get("/api/yt-playlist/:plid", async (req) => playlist((req.params as { plid: string }).plid, langOf(req)));
+
   app.get("/api/search/albums", async (req) => {
     const { q } = req.query as { q?: string };
     return { albums: await searchAlbums(query(q), langOf(req)) };
@@ -165,19 +172,19 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   });
 
   /** Bulk add, e.g. from the list search. */
-  app.post("/api/favorites", async (req) => {
+  app.post("/api/favorites", { bodyLimit: BIG_BODY }, async (req) => {
     const { tracks } = (req.body ?? {}) as { tracks?: unknown };
     if (!Array.isArray(tracks)) throw new HttpError(400, msg("tracksRequired"));
-    return { favorites: await library.addFavorites(tracks.slice(0, 500).map(library.sanitizeTrack)) };
+    return { favorites: await library.addFavorites(tracks.slice(0, library.MAX_TRACKS).map(library.sanitizeTrack)) };
   });
 
   app.delete("/api/favorites/:id", async (req) => ({ favorites: await library.removeFavorite(videoId(req.params)) }));
 
   app.post("/api/history", async (req) => ({ history: await library.pushHistory(library.sanitizeTrack(req.body)) }));
 
-  app.post("/api/playlists", async (req) => {
+  app.post("/api/playlists", { bodyLimit: BIG_BODY }, async (req) => {
     const body = (req.body ?? {}) as { name?: unknown; tracks?: unknown };
-    const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 500).map(library.sanitizeTrack) : [];
+    const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, library.MAX_TRACKS).map(library.sanitizeTrack) : [];
     return library.createPlaylist(typeof body.name === "string" ? body.name : "", tracks);
   });
 
@@ -193,9 +200,9 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
   });
 
   /** One track, or `{ tracks: [...] }` to add many at once. */
-  app.post("/api/playlists/:pid/tracks", async (req) => {
+  app.post("/api/playlists/:pid/tracks", { bodyLimit: BIG_BODY }, async (req) => {
     const body = (req.body ?? {}) as { tracks?: unknown };
-    const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 500).map(library.sanitizeTrack) : library.sanitizeTrack(req.body);
+    const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, library.MAX_TRACKS).map(library.sanitizeTrack) : library.sanitizeTrack(req.body);
     return library.addToPlaylist((req.params as { pid: string }).pid, tracks);
   });
 

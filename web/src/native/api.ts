@@ -48,7 +48,7 @@ async function call<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   }
 }
 
-const tracks = (list: unknown[]) => list.slice(0, 500).map(library.sanitizeTrack);
+const tracks = (list: unknown[]) => list.slice(0, library.MAX_TRACKS).map(library.sanitizeTrack);
 
 const SYSTEM: SystemInfo = {
   ytdlp: { path: "built-in", version: null, channel: "stable", latest: { stable: null, nightly: null }, updateAvailable: false },
@@ -88,6 +88,7 @@ export const api: MusikeApi = {
       return y.album(id, getLang());
     }, signal),
   searchAlbums: (q, signal) => call(async () => (await yt()).searchAlbums(q.trim().slice(0, 200), getLang()), signal),
+  ytPlaylist: (id, signal) => call(async () => (await yt()).playlist(id, getLang()), signal),
   videoFor: (t) => call(async () => (await yt()).findVideoFor(t.id, t.title, t.artist, t.duration)),
   prepare: (id, signal) =>
     call(async () => {

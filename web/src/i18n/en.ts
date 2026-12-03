@@ -240,7 +240,8 @@ export const en = {
     songs: "Songs",
     videos: "Videos",
     genres: "Genres",
-    list: "Search a list",
+    list: "List or import",
+    importPlaylist: "Import this playlist",
     youtubeLink: "YouTube link",
     linkError: "Couldn't open this link. Check that the video is public.",
     failed: "Search failed",
@@ -256,7 +257,7 @@ export const en = {
   },
 
   batch: {
-    title: "Search a list",
+    title: "Search a list or import",
     simple: "Simple search",
     label: 'Write the songs separated by commas (or one per line). You can add the artist: "Bohemian Rhapsody Queen".',
     placeholder: "E.g. Bohemian Rhapsody, Hotel California, Smells Like Teen Spirit",
@@ -272,6 +273,20 @@ export const en = {
     emptyTitle: "Many songs at once",
     emptyBody:
       "Musike searches for each one and picks the best match. Check them, swap any that came out wrong, then play, favorite or send them all to a playlist.",
+    openFile: "Open file",
+    fileHint:
+      "Importing from Spotify: export the playlist as CSV at exportify.app and open the file here. CSV from TuneMyMusic, Soundiiz and other converters works too, and so do M3U and TXT (one song per line). From YouTube or YouTube Music, paste the playlist's link.",
+    playlistLink: "YouTube playlist link",
+    importLink: "Import playlist",
+    readingLink: "Reading the playlist…",
+    fileEmpty: "No songs found in this file.",
+    fileFailed: "Couldn't read this file.",
+    fromFile: (name: string, n: number) => `${name}: ${n} ${n === 1 ? "song" : "songs"}`,
+    importing: (done: number, total: number) => `Importing… ${done} of ${total}`,
+    review: (n: number) => `Check ${n} uncertain`,
+    showAll: "Show all",
+    doubtful: "Check this one",
+    listed: (time: string) => ` · listed ${time}`,
   },
 
   selection: {

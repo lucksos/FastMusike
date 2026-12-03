@@ -34,6 +34,8 @@ interface UiState {
   menu: TrackMenuState | null;
   /** Tracks waiting for the "add to playlist" dialog: one from a track menu, many from the list search. */
   addToPlaylist: Track[] | null;
+  /** A name to offer for a new playlist (an imported list's own name). */
+  addToPlaylistName: string;
   shortcutsOpen: boolean;
   settingsOpen: boolean;
   /** Cinema view: the video maximized over everything. */
@@ -49,7 +51,7 @@ interface UiState {
   dismissToast: (id: number) => void;
   openMenu: (m: TrackMenuState) => void;
   closeMenu: () => void;
-  openAddToPlaylist: (tracks: Track[] | null) => void;
+  openAddToPlaylist: (tracks: Track[] | null, name?: string) => void;
   setShortcutsOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setTheater: (open: boolean) => void;
@@ -74,6 +76,7 @@ export const useUi = create<UiState>((set, get) => ({
   toasts: [],
   menu: null,
   addToPlaylist: null,
+  addToPlaylistName: "",
   shortcutsOpen: false,
   settingsOpen: false,
   theater: false,
@@ -129,7 +132,7 @@ export const useUi = create<UiState>((set, get) => ({
 
   openMenu: (menu) => set({ menu }),
   closeMenu: () => set({ menu: null }),
-  openAddToPlaylist: (addToPlaylist) => set({ addToPlaylist, menu: null }),
+  openAddToPlaylist: (addToPlaylist, name = "") => set({ addToPlaylist, addToPlaylistName: name, menu: null }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setTheater: (theater) => set({ theater }),

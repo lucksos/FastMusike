@@ -234,7 +234,8 @@ export const pt: Messages = {
     songs: "Músicas",
     videos: "Vídeos",
     genres: "Gêneros",
-    list: "Buscar lista",
+    list: "Lista ou importar",
+    importPlaylist: "Importar esta playlist",
     youtubeLink: "Link do YouTube",
     linkError: "Não foi possível abrir esse link. Confira se o vídeo é público.",
     failed: "A busca falhou",
@@ -250,7 +251,7 @@ export const pt: Messages = {
   },
 
   batch: {
-    title: "Buscar lista",
+    title: "Buscar lista ou importar",
     simple: "Busca simples",
     label: 'Escreva as músicas separadas por vírgula (ou uma por linha). Dá para incluir o artista: "Evidências Chitãozinho".',
     placeholder: "Ex.: Evidências, Trem-Bala, Garota de Ipanema",
@@ -266,6 +267,20 @@ export const pt: Messages = {
     emptyTitle: "Várias músicas de uma vez",
     emptyBody:
       "O Musike busca cada uma e já seleciona o melhor resultado. Confira, troque o que vier errado e depois toque, favorite ou mande tudo para uma playlist.",
+    openFile: "Abrir arquivo",
+    fileHint:
+      "Para trazer do Spotify: exporte a playlist em CSV no exportify.app e abra o arquivo aqui. Também serve CSV do TuneMyMusic, do Soundiiz e de outros conversores, além de M3U e TXT (uma música por linha). Do YouTube ou YouTube Music, cole o link da playlist.",
+    playlistLink: "Link de playlist do YouTube",
+    importLink: "Importar playlist",
+    readingLink: "Lendo a playlist…",
+    fileEmpty: "Nenhuma música encontrada neste arquivo.",
+    fileFailed: "Não deu para ler este arquivo.",
+    fromFile: (name, n) => `${name}: ${n} ${n === 1 ? "música" : "músicas"}`,
+    importing: (done, total) => `Importando… ${done} de ${total}`,
+    review: (n) => `Conferir ${n} duvidosas`,
+    showAll: "Mostrar todas",
+    doubtful: "Confira esta",
+    listed: (time) => ` · na lista ${time}`,
   },
 
   selection: {

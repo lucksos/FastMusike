@@ -168,7 +168,7 @@ export async function removeFromPlaylist(pid: string, trackId: string): Promise<
 // Backup import: a library exported from any Musike instance (web, desktop, another computer).
 
 const MAX_PLAYLISTS = 1000;
-const MAX_TRACKS = 5000;
+export const MAX_TRACKS = 5000;
 
 /** Keeps the valid tracks of an untrusted list, without duplicates. */
 function cleanTracks(input: unknown, limit = MAX_TRACKS): Track[] {

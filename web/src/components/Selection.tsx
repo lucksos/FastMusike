@@ -84,7 +84,10 @@ export function SelectionBar({
   onToggleAll,
   label,
   className,
+  playlistName,
 }: {
+  /** Offered as the name of a new playlist (an imported list's own name). */
+  playlistName?: string;
   chosen: Track[];
   all: Track[];
   allSelected: boolean;
@@ -127,7 +130,7 @@ export function SelectionBar({
           onClick={() => playList(toPlay, 0)}
         />
         <Action icon={<HeartIcon size={16} />} label={t.common.favorite} disabled={!chosen.length} onClick={() => void addFavorites(chosen)} />
-        <Action icon={<PlaylistIcon size={16} />} label={t.common.playlist} disabled={!chosen.length} onClick={() => openAddToPlaylist(chosen)} />
+        <Action icon={<PlaylistIcon size={16} />} label={t.common.playlist} disabled={!chosen.length} onClick={() => openAddToPlaylist(chosen, playlistName)} />
       </div>
     </div>
   );

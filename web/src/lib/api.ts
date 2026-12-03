@@ -53,6 +53,8 @@ export const api: MusikeApi = {
   album: (id: string, signal?: AbortSignal) => request<AlbumPage>(`/api/albums/${encodeURIComponent(id)}`, { signal }),
   searchAlbums: (q: string, signal?: AbortSignal) =>
     request<{ albums: AlbumCard[] }>(`/api/search/albums?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.albums),
+  ytPlaylist: (id: string, signal?: AbortSignal) =>
+    request<{ id: string; title: string; tracks: Track[] }>(`/api/yt-playlist/${encodeURIComponent(id)}`, { signal }),
   /** The music video matching a song, or null when YouTube has none. */
   videoFor: (t: Track) =>
     request<{ track: Track | null }>(

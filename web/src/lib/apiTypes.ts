@@ -170,6 +170,8 @@ export interface MusikeApi {
   artist(id: string, signal?: AbortSignal): Promise<ArtistPage>;
   album(id: string, signal?: AbortSignal): Promise<AlbumPage>;
   searchAlbums(q: string, signal?: AbortSignal): Promise<AlbumCard[]>;
+  /** Every song of a public or unlisted YouTube / YouTube Music playlist, to import it. */
+  ytPlaylist(id: string, signal?: AbortSignal): Promise<{ id: string; title: string; tracks: Track[] }>;
   /** The music video matching a song, or null when YouTube has none. */
   videoFor(t: Track): Promise<Track | null>;
   prepare(id: string, signal?: AbortSignal): Promise<Prepared>;

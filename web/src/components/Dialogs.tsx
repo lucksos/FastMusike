@@ -9,6 +9,7 @@ import { Modal } from "./Modal";
 
 export function AddToPlaylistDialog() {
   const tracks = useUi((s) => s.addToPlaylist);
+  const suggested = useUi((s) => s.addToPlaylistName);
   const close = useUi((s) => s.openAddToPlaylist);
   const playlists = useLibrary((s) => s.playlists);
   const add = useLibrary((s) => s.addToPlaylist);
@@ -25,8 +26,9 @@ export function AddToPlaylistDialog() {
 
   useEffect(() => {
     if (tracks) {
-      setCreating(tracks.length > 1 && playlists.length === 0);
-      setName("");
+      // An imported list comes with its own name: offer it as a new playlist straight away.
+      setCreating(tracks.length > 1 && (playlists.length === 0 || !!suggested));
+      setName(tracks.length > 1 ? suggested : "");
       setWanted({});
     }
   }, [tracks]);

@@ -1,17 +1,29 @@
-import { ArrowLeftIcon, ArrowsClockwiseIcon, CaretDownIcon, CheckIcon, ListBulletsIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeftIcon,
+  ArrowsClockwiseIcon,
+  CaretDownIcon,
+  CheckIcon,
+  FileArrowUpIcon,
+  ListBulletsIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { create } from "zustand";
 import { Artwork } from "../components/Artwork";
 import { EmptyState, PageHeader } from "../components/Page";
 import { SelectableRow, SelectedCount, SelectionBar } from "../components/Selection";
+import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { api } from "../lib/api";
 import { useT } from "../i18n";
-import { cn } from "../lib/format";
+import { cn, formatTime } from "../lib/format";
+import { parseImportFile, playlistIdFromUrl, queryOf, rankFor, type ImportedFile, type Wanted } from "../lib/importList";
 import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import { toast } from "../stores/ui";
 
+/** Typed lists stay short; imported files and playlist links have no such limit (see MAX_IMPORT). */
 const MAX_TERMS = 50;
 /** Results kept per term, so a wrong first match can be swapped for the right one. */
 const OPTIONS = 5;
@@ -34,17 +46,30 @@ export function parseList(text: string): string[] {
 
 interface Entry {
   query: string;
+  /** From a file: the song as the other service lists it, to pick the result that fits it best. */
+  want?: Wanted;
   status: "loading" | "ok" | "empty" | "error";
   options: Track[];
   pick: number;
   selected: boolean;
+  /** Even the best result may be another recording: worth a look before saving. */
+  doubtful?: boolean;
+  /** Read from a YouTube playlist: the song itself, nothing guessed. */
+  exact?: boolean;
 }
 
 interface BatchState {
   text: string;
   entries: Entry[];
+  /** The name of the list being imported, offered for the new playlist. */
+  name: string;
+  /** Bumped on every new list, so the rows render progressively again. */
+  runKey: number;
+  link: "idle" | "loading" | "error";
   setText: (text: string) => void;
   run: (terms: string[]) => Promise<void>;
+  runFile: (file: ImportedFile) => Promise<void>;
+  runLink: (id: string) => Promise<void>;
   retry: (i: number) => void;
   update: (i: number, patch: Partial<Entry>) => void;
   selectAll: (on: boolean) => void;
@@ -56,34 +81,84 @@ let runId = 0;
 // Module-level store: the list survives leaving the page to play or check a playlist and coming back.
 const useBatch = create<BatchState>((set, get) => {
   const lookup = async (id: number, i: number) => {
-    const query = get().entries[i]?.query;
-    if (!query) return;
+    const entry = get().entries[i];
+    if (!entry) return;
     get().update(i, { status: "loading" });
     try {
-      const options = (await api.search(query, "song")).slice(0, OPTIONS);
+      const results = await api.search(entry.want ? queryOf(entry.want) : entry.query, "song");
       if (id !== runId) return;
-      get().update(i, options.length ? { status: "ok", options, pick: 0, selected: true } : { status: "empty", options, selected: false });
+      const { options, doubtful } = entry.want ? rankFor(results, entry.want) : { options: results, doubtful: false };
+      const top = options.slice(0, OPTIONS);
+      get().update(i, top.length ? { status: "ok", options: top, pick: 0, selected: true, doubtful } : { status: "empty", options: top, selected: false });
     } catch {
       if (id === runId) get().update(i, { status: "error", selected: false });
     }
   };
 
+  /** Searches every entry, a few at a time: fast enough, without hammering YouTube with hundreds of searches at once. */
+  const searchAll = async (id: number) => {
+    const total = get().entries.length;
+    let next = 0;
+    const worker = async () => {
+      while (id === runId && next < total) await lookup(id, next++);
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker));
+  };
+
+  const start = (entries: Entry[], name: string) => {
+    const id = ++runId;
+    set((s) => ({ entries, name, link: "idle", runKey: s.runKey + 1 }));
+    return id;
+  };
+
   return {
     text: "",
     entries: [],
+    name: "",
+    runKey: 0,
+    link: "idle",
     setText: (text) => set({ text }),
     update: (i, patch) => set((s) => ({ entries: s.entries.map((e, j) => (j === i ? { ...e, ...patch } : e)) })),
     selectAll: (on) => set((s) => ({ entries: s.entries.map((e) => (e.status === "ok" ? { ...e, selected: on } : e)) })),
     retry: (i) => void lookup(runId, i),
     run: async (terms) => {
+      const id = start(
+        terms.map((query): Entry => ({ query, status: "loading", options: [], pick: 0, selected: false })),
+        "",
+      );
+      await searchAll(id);
+    },
+    runFile: async (file) => {
+      const id = start(
+        file.items.map(
+          (want): Entry => ({
+            query: [want.title, want.artist].filter(Boolean).join(" · "),
+            want,
+            status: "loading",
+            options: [],
+            pick: 0,
+            selected: false,
+          }),
+        ),
+        file.name,
+      );
+      await searchAll(id);
+    },
+    runLink: async (playlistId) => {
       const id = ++runId;
-      set({ entries: terms.map((query): Entry => ({ query, status: "loading", options: [], pick: 0, selected: false })) });
-      // A few at a time: fast enough, without hammering YouTube with 50 searches at once.
-      let next = 0;
-      const worker = async () => {
-        while (id === runId && next < terms.length) await lookup(id, next++);
-      };
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, terms.length) }, worker));
+      set((s) => ({ entries: [], name: "", link: "loading", runKey: s.runKey + 1 }));
+      try {
+        const list = await api.ytPlaylist(playlistId);
+        if (id !== runId) return;
+        start(
+          list.tracks.map((t): Entry => ({ query: t.title, status: "ok", options: [t], pick: 0, selected: true, exact: true })),
+          list.title,
+        );
+      } catch (e) {
+        if (id !== runId) return;
+        set({ link: "error" });
+        toast((e as Error).message, "error");
+      }
     },
   };
 });
@@ -97,31 +172,65 @@ function pickedTracks(entries: Entry[], onlySelected: boolean): Track[] {
     .filter((t): t is Track => !!t && !seen.has(t.id) && !!seen.add(t.id));
 }
 
+/** Rows that need a look: an uncertain match, nothing found, or a failed search. */
+const needsReview = (e: Entry) => e.status === "empty" || e.status === "error" || (e.status === "ok" && !!e.doubtful);
+
 export default function BatchSearch() {
-  const { text, entries, setText, run, selectAll } = useBatch();
+  const { text, entries, name, runKey, link, setText, run, runFile, runLink, selectAll } = useBatch();
   const location = useLocation();
   const navigate = useNavigate();
   const input = useRef<HTMLTextAreaElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [reviewing, setReviewing] = useState(false);
   const t = useT();
 
-  const terms = parseList(text);
+  const playlistId = playlistIdFromUrl(text);
+  const terms = playlistId ? [] : parseList(text);
   const chosen = pickedTracks(entries, true);
   const found = pickedTracks(entries, false);
-  const pending = entries.some((e) => e.status === "loading");
+  const done = entries.reduce((n, e) => n + (e.status === "loading" ? 0 : 1), 0);
+  const pending = done < entries.length;
   const allSelected = found.length > 0 && entries.every((e) => e.status !== "ok" || e.selected);
+  const imported = entries.some((e) => e.want || e.exact);
+  const toReview = entries.reduce((n, e) => n + (needsReview(e) ? 1 : 0), 0);
+
+  // The rows on screen, each with its place in the full list (updates go by that index).
+  const visible = entries.map((e, i) => ({ e, i })).filter(({ e }) => !reviewing || needsReview(e));
+  const shown = useProgressive(visible.length, 16, 24, `${runKey}-${reviewing}`);
+
+  useEffect(() => {
+    if (reviewing && !toReview) setReviewing(false);
+  }, [reviewing, toReview]);
 
   const submit = () => {
-    if (!terms.length) return;
     input.current?.blur();
-    void run(terms);
+    setReviewing(false);
+    if (playlistId) void runLink(playlistId);
+    else if (terms.length) void run(terms);
   };
 
-  // Arriving from the regular search with a comma-separated query: search it right away.
+  const openFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const parsed = parseImportFile(f.name, await f.text());
+      if (!parsed.items.length) return toast(t.batch.fileEmpty, "error");
+      setReviewing(false);
+      setText("");
+      toast(t.batch.fromFile(parsed.name, parsed.items.length));
+      void runFile(parsed);
+    } catch {
+      toast(t.batch.fileFailed, "error");
+    }
+  };
+
+  // Arriving from the regular search with a comma-separated query or a playlist link: go right away.
   useEffect(() => {
     const incoming = (location.state as { text?: string } | null)?.text;
     if (!incoming) return;
     setText(incoming);
-    void run(parseList(incoming));
+    const id = playlistIdFromUrl(incoming);
+    if (id) void runLink(id);
+    else void run(parseList(incoming));
     navigate(".", { replace: true, state: null });
   }, []);
 
@@ -165,19 +274,49 @@ export default function BatchSearch() {
           placeholder={t.batch.placeholder}
           className="scroll-area min-h-24 w-full resize-y rounded-[20px] border border-line-strong bg-surface-2 px-5 py-3.5 text-[16px] placeholder:text-fg-3 focus:border-accent focus:bg-surface-1 focus:outline-none"
         />
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm text-fg-3">
-            {terms.length === MAX_TERMS ? t.batch.max(MAX_TERMS) : terms.length ? t.common.songs(terms.length) : ""}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => file.current?.click()}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface-3 px-4 text-sm font-medium hover:bg-surface-4"
+          >
+            <FileArrowUpIcon size={18} /> {t.batch.openFile}
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept=".csv,.tsv,.txt,.m3u,.m3u8,text/csv,text/plain,text/tab-separated-values,audio/x-mpegurl"
+            className="hidden"
+            onChange={(e) => {
+              void openFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <span className="min-w-0 flex-1 truncate text-right text-sm text-fg-3">
+            {playlistId
+              ? t.batch.playlistLink
+              : terms.length === MAX_TERMS
+                ? t.batch.max(MAX_TERMS)
+                : terms.length
+                  ? t.common.songs(terms.length)
+                  : ""}
           </span>
           <button
             type="submit"
-            disabled={!terms.length}
-            className="h-11 rounded-full bg-accent px-6 text-sm font-semibold text-accent-ink transition-transform active:scale-[0.97] disabled:opacity-40"
+            disabled={(!playlistId && !terms.length) || link === "loading"}
+            className="h-11 shrink-0 rounded-full bg-accent px-6 text-sm font-semibold text-accent-ink transition-transform active:scale-[0.97] disabled:opacity-40"
           >
-            {terms.length > 1 ? t.batch.searchN(terms.length) : t.batch.search}
+            {playlistId ? t.batch.importLink : terms.length > 1 ? t.batch.searchN(terms.length) : t.batch.search}
           </button>
         </div>
+        <p className="text-[13px] leading-snug text-fg-3">{t.batch.fileHint}</p>
       </form>
+
+      {link === "loading" && (
+        <p className="flex items-center gap-2 px-4 pt-6 text-sm text-fg-2 md:px-6">
+          <span className="skeleton size-4 rounded-full" /> {t.batch.readingLink}
+        </p>
+      )}
 
       {entries.length > 0 && (
         <>
@@ -187,18 +326,47 @@ export default function BatchSearch() {
             all={found}
             allSelected={allSelected}
             onToggleAll={() => selectAll(!allSelected)}
-            label={pending ? t.batch.searching(found.length, entries.length) : <SelectedCount n={chosen.length} total={entries.length} />}
+            playlistName={name || undefined}
+            label={
+              pending ? (
+                imported ? t.batch.importing(done, entries.length) : t.batch.searching(done, entries.length)
+              ) : (
+                <SelectedCount n={chosen.length} total={entries.length} />
+              )
+            }
           />
+          {pending && (
+            <div className="h-0.5 bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={entries.length} aria-valuenow={done}>
+              <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${(done / entries.length) * 100}%` }} />
+            </div>
+          )}
+
+          {(toReview > 0 || reviewing) && (
+            <div className="flex gap-2 px-4 pt-3 md:px-6">
+              <button
+                type="button"
+                onClick={() => setReviewing((r) => !r)}
+                aria-pressed={reviewing}
+                className={cn(
+                  "flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors",
+                  reviewing ? "bg-fg text-bg" : "bg-surface-3 text-fg-2 hover:text-fg",
+                )}
+              >
+                <WarningCircleIcon size={16} /> {reviewing ? t.batch.showAll : t.batch.review(toReview)}
+              </button>
+            </div>
+          )}
 
           <ul className="mt-2 flex flex-col px-2 md:px-3">
-            {entries.map((e, i) => (
-              <EntryRow key={`${i}-${e.query}`} entry={e} index={i} />
+            {visible.slice(0, shown).map(({ e, i }) => (
+              <EntryRow key={`${runKey}-${i}`} entry={e} index={i} />
             ))}
           </ul>
+          <div style={{ height: pendingHeight(visible.length, shown) }} />
         </>
       )}
 
-      {entries.length === 0 && (
+      {entries.length === 0 && link !== "loading" && (
         <EmptyState
           icon={<ListBulletsIcon size={28} />}
           title={t.batch.emptyTitle}
@@ -209,7 +377,8 @@ export default function BatchSearch() {
   );
 }
 
-function EntryRow({ entry, index }: { entry: Entry; index: number }) {
+// Memo: a long import updates one row at a time, and the other few hundred rows needn't render again.
+const EntryRow = memo(function EntryRow({ entry, index }: { entry: Entry; index: number }) {
   const update = useBatch((s) => s.update);
   const retry = useBatch((s) => s.retry);
   const playTrack = usePlayer((s) => s.playTrack);
@@ -259,7 +428,15 @@ function EntryRow({ entry, index }: { entry: Entry; index: number }) {
         selected={entry.selected}
         onToggle={() => update(index, { selected: !entry.selected })}
         onPlay={() => playTrack(track)}
-        note={<span className="text-fg-3">{t.batch.searched(entry.query)}</span>}
+        note={
+          entry.exact ? undefined : (
+            <span className="text-fg-3">
+              {entry.doubtful && <span className="font-medium text-danger"> · {t.batch.doubtful}</span>}
+              {t.batch.searched(entry.query)}
+              {entry.want?.duration ? t.batch.listed(formatTime(entry.want.duration)) : ""}
+            </span>
+          )
+        }
         trailing={
           entry.options.length > 1 && (
             <button
@@ -304,4 +481,4 @@ function EntryRow({ entry, index }: { entry: Entry; index: number }) {
       )}
     </li>
   );
-}
+});
