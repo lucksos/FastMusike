@@ -44,10 +44,33 @@ public class MusikeFilesPlugin extends Plugin {
 
     // ---- Save as ------------------------------------------------------------------------------------------------
 
+    /**
+     * The text is written to the app's cache before the picker opens, and only that file's path travels with the
+     * call. Carrying the text itself (a backup can be hundreds of KB) broke on weak phones: while the picker is open
+     * Android may stop the app, and saving a call that big in the activity's state fails (the state has a size
+     * limit), so the app restarted and the chosen file stayed empty. Now the copy happens even after a restart.
+     */
     @PluginMethod
     public void saveAs(PluginCall call) {
         String name = call.getString("name", "backup.json");
         String mime = call.getString("mime", "application/json");
+        String text = call.getString("text", "");
+        File staged;
+        try {
+            File dir = new File(getContext().getCacheDir(), "save-as");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Could not prepare the file");
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) f.delete();
+            staged = new File(dir, "pending");
+            try (OutputStream out = new FileOutputStream(staged)) {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException e) {
+            call.reject(e.getMessage() != null ? e.getMessage() : "Could not prepare the file", e);
+            return;
+        }
+        call.getData().remove("text");
+        call.getData().put("staged", staged.getAbsolutePath());
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(mime);
@@ -59,19 +82,30 @@ public class MusikeFilesPlugin extends Plugin {
     private void onSaveAs(PluginCall call, ActivityResult result) {
         JSObject out = new JSObject();
         Uri uri = result.getData() == null ? null : result.getData().getData();
+        File staged = new File(call.getString("staged", ""));
         if (result.getResultCode() != android.app.Activity.RESULT_OK || uri == null) {
+            staged.delete();
             out.put("saved", false);
             call.resolve(out);
             return;
         }
-        String text = call.getString("text", "");
-        try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+        long written = 0;
+        try (InputStream in = new FileInputStream(staged); OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
             if (stream == null) throw new IOException("Could not open the file");
-            stream.write(text.getBytes(StandardCharsets.UTF_8));
+            byte[] buffer = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                stream.write(buffer, 0, n);
+                written += n;
+            }
+            stream.flush();
+            if (written == 0) throw new IOException("Nothing to save");
             out.put("saved", true);
             call.resolve(out);
         } catch (Exception e) {
             call.reject(e.getMessage() != null ? e.getMessage() : "Could not save the file", e);
+        } finally {
+            staged.delete();
         }
     }
 

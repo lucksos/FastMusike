@@ -22,6 +22,20 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.15 — backup exportado saindo vazio
+
+**Problema resolvido**
+- Ao exportar o backup pelo "Salvar como", o arquivo .json às vezes ficava vazio (0 bytes). O app mandava o conteúdo
+  inteiro do backup junto com o pedido ao seletor de arquivos. Enquanto o seletor fica aberto, o Android pode pausar ou
+  fechar o app, sobretudo em aparelhos com pouca memória. Nessa hora o Android guarda o estado do app, que tem limite
+  de tamanho, e um backup grande passava desse limite. O app reiniciava e o arquivo escolhido ficava criado, mas sem
+  nada dentro.
+
+**O que mudou**
+- O backup é gravado num arquivo temporário do app antes de o seletor abrir, e só o caminho desse arquivo acompanha o
+  pedido. A cópia para o arquivo escolhido funciona mesmo que o app tenha sido fechado no meio.
+- Se por algum motivo nada for gravado, o app mostra erro em vez de dizer que salvou.
+
 ## fast.14 — notas das Releases em português
 
 **O que mudou**
