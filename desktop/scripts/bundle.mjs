@@ -32,6 +32,12 @@ await build({
 
 await build({
   entryPoints: [path.join(root, "src", "preload.ts")],
+  // FastMusike: tells the web app whether this build can sign in to Google Drive at all.
+  define: {
+    "process.env.FASTMUSIKE_GOOGLE_READY": JSON.stringify(
+      process.env.GOOGLE_DESKTOP_CLIENT_ID && process.env.GOOGLE_DESKTOP_CLIENT_SECRET ? "1" : "",
+    ),
+  },
   outfile: path.join(out, "preload.cjs"),
   bundle: true,
   platform: "node",

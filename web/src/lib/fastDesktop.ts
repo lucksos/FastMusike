@@ -16,6 +16,7 @@ import type { Library, Playlist, Track } from "./types";
  * song through the computer's microphone (recognized by the local server, POST /api/identify).
  */
 interface FastDesktop {
+  googleReady: boolean;
   googleConfigured(): Promise<boolean>;
   googleToken(interactive: boolean): Promise<string>;
   googleSignOut(): Promise<void>;
@@ -39,15 +40,15 @@ export const desktopUpdater: Updater | null = fastDesktop && {
 };
 
 /** Drive through the shell's Google sign-in. Offered only when the build carries the Google client (see google.ts). */
-export const desktopDrive: DriveBackend | null =
-  fastDesktop &&
-  makeDrive({
-    token: async (interactive) => {
-      if (!(await fastDesktop.googleConfigured())) throw new Error("Google Drive isn't set up in this build.");
-      return fastDesktop.googleToken(interactive);
-    },
-    signOut: () => fastDesktop.googleSignOut(),
-  });
+export const desktopDrive: DriveBackend | null = fastDesktop?.googleReady
+  ? makeDrive({
+      token: async (interactive) => {
+        if (!(await fastDesktop.googleConfigured())) throw new Error("Google Drive isn't set up in this build.");
+        return fastDesktop.googleToken(interactive);
+      },
+      signOut: () => fastDesktop.googleSignOut(),
+    })
+  : null;
 
 /** The library through the local server: replacing keeps the history, like on the phone. */
 export function makeDesktopSync(server: {

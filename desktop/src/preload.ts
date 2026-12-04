@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("musikeDesktop", {
 
 // FastMusike: Drive sign-in, self-update, this computer's name and the Identify song shortcut.
 contextBridge.exposeInMainWorld("fastmusikeDesktop", {
+  /** Built with the Google client (GitHub secrets GOOGLE_DESKTOP_CLIENT_*): Drive is offered only then. */
+  googleReady: process.env.FASTMUSIKE_GOOGLE_READY === "1",
   googleConfigured: () => ipcRenderer.invoke("fastmusike:google-configured"),
   googleToken: (interactive: boolean) => ipcRenderer.invoke("fastmusike:google-token", interactive),
   googleSignOut: () => ipcRenderer.invoke("fastmusike:google-sign-out"),
