@@ -6,6 +6,7 @@ import {
   type IdentifiedSong,
   type IdentifyState,
 } from "../lib/api";
+import { onIdentifyShortcut } from "../lib/fastDesktop";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
 import { toast, useUi } from "./ui";
@@ -141,6 +142,10 @@ export const useIdentify = create<IdentifyStore>((set, get) => {
         else set({ openList: true });
       });
       void collect();
+      // Windows: Ctrl+Alt+I anywhere brings the app forward and starts listening.
+      onIdentifyShortcut(() => {
+        if (get().status !== "listening" && get().status !== "trying") void get().start();
+      });
       // Songs found from the Quick Settings card while the app was in the background.
       document.addEventListener(
         "visibilitychange",

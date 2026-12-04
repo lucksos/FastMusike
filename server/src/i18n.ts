@@ -43,6 +43,9 @@ const en = {
   ytdlpFailed: "yt-dlp failed.",
   ytdlpOutdated: "{detail} YouTube may have changed: update yt-dlp in Settings.",
   noAudio: "No audio format available for this video.",
+  identifyTooShort: "Too little audio to identify.",
+  identifyBusy: "Shazam is getting too many requests. Wait a minute and try again.",
+  identifyFailed: "Couldn't reach Shazam. Check the connection and try again.",
   needsAccount:
     "YouTube only plays this upload for a signed-in account (age restriction or bot check), and no other upload of the same song could play.",
   notInCountry: "Not available in your country, and no other upload of the same song could play.",
@@ -100,6 +103,9 @@ const pt: Record<MsgKey, string> = {
   ytdlpFailed: "Falha no yt-dlp.",
   ytdlpOutdated: "{detail} O YouTube pode ter mudado: atualize o yt-dlp em Ajustes.",
   noAudio: "Nenhum formato de áudio disponível para este vídeo.",
+  identifyTooShort: "Áudio curto demais para identificar.",
+  identifyBusy: "O Shazam está recebendo pedidos demais. Espere um minuto e tente de novo.",
+  identifyFailed: "Não deu para falar com o Shazam. Confira a conexão e tente de novo.",
   needsAccount:
     "O YouTube só libera este envio para uma conta logada (restrição de idade ou verificação anti-robô), e não achei outro envio da mesma música que toque.",
   notInCountry: "Indisponível no seu país, e não achei outro envio da mesma música que toque.",

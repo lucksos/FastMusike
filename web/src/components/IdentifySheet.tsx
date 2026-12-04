@@ -4,6 +4,7 @@ import { cn } from "../lib/format";
 import { songKey, useIdentify } from "../stores/identify";
 import { Artwork } from "./Artwork";
 import { Modal } from "./Modal";
+import { fastDesktop } from "../lib/fastDesktop";
 
 /** The app's own "Identify song" screen: listening, then the song with Play and Save to playlist. */
 export function IdentifySheet() {
@@ -35,7 +36,7 @@ export function IdentifySheet() {
                 {status === "trying" ? t.identify.trying : t.identify.listening}
                 …
               </p>
-              <p className="text-sm text-fg-2">{t.identify.listeningBody}</p>
+              <p className="text-sm text-fg-2">{fastDesktop ? t.identify.listeningBodyPc : t.identify.listeningBody}</p>
             </div>
             <button
               type="button"

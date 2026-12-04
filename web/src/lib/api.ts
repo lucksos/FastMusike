@@ -15,6 +15,7 @@ import {
   type SyncBridge,
   type Updater,
 } from "./apiTypes";
+import { desktopDrive, desktopIdentifyBackend, desktopUpdater, makeDesktopSync } from "./fastDesktop";
 import type { AlbumCard, AlbumPage, ArtistPage, Genre, GenreArtist, GenrePage, Library, Playlist, Track } from "./types";
 
 // The HTTP backend: the Musike server (web app, desktop app). The Android build swaps this module for native/api.ts.
@@ -109,8 +110,8 @@ export async function saveFile(name: string, text: string): Promise<boolean> {
 /** Only the Android app needs its own bridge to the system's media controls. */
 export const systemMedia: SystemMedia | null = null;
 
-/** Only the Android app (FastMusike) updates itself; the server and desktop builds update the usual way. */
-export const updater: Updater | null = null;
+/** FastMusike updates itself from GitHub Releases on Android and Windows; the plain web/server build doesn't. */
+export const updater: Updater | null = desktopUpdater;
 
 /** Offline songs and the Google Drive backup exist only in the Android app (FastMusike). */
 export const offline: OfflineBackend | null = null;
@@ -119,11 +120,14 @@ export const offline: OfflineBackend | null = null;
 export const audioBridge: { postMessage(message: unknown): void } | null = null;
 /** Choosing between the native player and the WebView's <audio> (Android only). */
 export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
-export const drive: DriveBackend | null = null;
-/** Syncing playlists between phones through Drive: FastMusike on Android only. */
-export const syncBridge: SyncBridge | null = null;
-/** Identify song by listening: FastMusike on Android only. */
-export const identify: IdentifyBackend | null = null;
+export const drive: DriveBackend | null = desktopDrive;
+/** Syncing playlists between devices through Drive: FastMusike on Android and Windows. */
+export const syncBridge: SyncBridge | null = makeDesktopSync({
+  library: () => api.library(),
+  importLibrary: (backup, mode) => api.importLibrary(backup, mode),
+});
+/** Identify song by listening: FastMusike on Android and Windows. */
+export const identify: IdentifyBackend | null = desktopIdentifyBackend;
 
 /** What this build can do. The Android build has no video yet, no yt-dlp to manage, and retries expired streams. */
 export const capabilities = { video: true, engineSettings: true, retryOnError: false };

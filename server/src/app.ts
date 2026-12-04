@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import * as library from "./library.js";
 import { fileStorage } from "./libraryFile.js";
 import { playlist, trackInfo } from "./playlist.js";
+import { RateLimited, recognize, SAMPLE_RATE } from "./shazam.js";
 import { findVideoFor, radio, search, suggestions } from "./search.js";
 import { proxyStream, serveFile } from "./stream.js";
 import { langOf, msg, tr } from "./i18n.js";
@@ -117,6 +118,25 @@ export async function startServer(opts: StartOptions = {}): Promise<RunningServe
 
   /** A YouTube / YouTube Music playlist read whole, for importing it. */
   app.get("/api/yt-playlist/:plid", async (req) => playlist((req.params as { plid: string }).plid, langOf(req)));
+
+  /**
+   * Identify song (FastMusike on Windows): 16 kHz mono 16-bit samples from the microphone, recognized by Shazam.
+   * { match } with the song, { match: null } when Shazam doesn't know it.
+   */
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 2 * 1024 * 1024 }, (_req, body, done) =>
+    done(null, body),
+  );
+  app.post("/api/identify", async (req) => {
+    const body = req.body as Buffer;
+    if (!Buffer.isBuffer(body) || body.length < SAMPLE_RATE * 2 * 2) throw new HttpError(400, msg("identifyTooShort"));
+    const samples = new Int16Array(body.buffer.slice(body.byteOffset, body.byteOffset + (body.length & ~1)));
+    try {
+      return { match: await recognize(samples) };
+    } catch (e) {
+      if (e instanceof RateLimited) throw new HttpError(429, msg("identifyBusy"));
+      throw new HttpError(502, msg("identifyFailed"));
+    }
+  });
 
   /** One song by its video id (imports that list only ids). */
   app.get("/api/track-info/:id", async (req) => ({ track: await trackInfo(videoId(req.params), langOf(req)) }));

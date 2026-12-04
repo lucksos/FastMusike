@@ -1,11 +1,11 @@
 {
   "name": "musike-desktop",
-  "productName": "Musike",
+  "productName": "FastMusike",
   "version": "1.5.1",
   "description": "Your music, uninterrupted.",
   "author": "Musike",
-  "homepage": "https://github.com/Ernani1234/musike",
-  "desktopName": "musike.desktop",
+  "homepage": "https://github.com/lucksos/FastMusike",
+  "desktopName": "fastmusike.desktop",
   "private": true,
   "main": "dist/main.mjs",
   "scripts": {
@@ -17,9 +17,9 @@
     "typecheck": "tsc --noEmit"
   },
   "build": {
-    "appId": "app.musike.desktop",
-    "productName": "Musike",
-    "copyright": "Musike",
+    "appId": "app.fastmusike.desktop",
+    "productName": "FastMusike",
+    "copyright": "Musike, FastMusike",
     "directories": {
       "output": "out",
       "buildResources": "build"
@@ -47,7 +47,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Musike-Setup-${version}.${ext}"
+      "artifactName": "FastMusike-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -85,7 +85,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "executableName": "musike",
+      "executableName": "fastmusike",
       "syncDesktopName": true,
       "category": "AudioVideo",
       "synopsis": "Your music, uninterrupted.",
@@ -93,10 +93,10 @@
       "maintainer": "Musike <https://github.com/Ernani1234/musike>"
     },
     "deb": {
-      "packageName": "musike"
+      "packageName": "fastmusike"
     },
     "dmg": {
-      "title": "Musike ${version}"
+      "title": "FastMusike ${version}"
     },
     "nsis": {
       "oneClick": false,
@@ -104,7 +104,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Musike",
+      "shortcutName": "FastMusike",
       "runAfterFinish": true,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",

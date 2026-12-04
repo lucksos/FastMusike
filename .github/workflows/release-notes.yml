@@ -11,7 +11,7 @@ on:
       - ".github/scripts/release_notes.py"
       - ".github/workflows/release-notes.yml"
   workflow_run:
-    workflows: ["Android (FastMusike)"]
+    workflows: ["Build (FastMusike)"]
     types: [completed]
   workflow_dispatch:
 

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises";
 import path from "node:path";
 import { ensureComponent } from "./bootstrap.js";
@@ -7,6 +7,9 @@ import { config } from "./config.js";
 import { DEFAULT_CLIENTS, directAudio, fetchRemoteClients } from "./directAudio.js";
 import { tools } from "./tools.js";
 import { msg } from "./i18n.js";
+import { trackInfo } from "./playlist.js";
+import { search } from "./search.js";
+import { rankFor } from "./songMatch.js";
 import { HttpError } from "./types.js";
 
 export interface StreamFormat {
@@ -174,7 +177,78 @@ async function resolveDirect(id: string, ytdlpError: unknown): Promise<Resolved>
   }
 }
 
-export function resolveStreams(id: string): Promise<Resolved> {
+// ── Another upload of the same song (FastMusike) ──────────────────────────────────────────────────────────────
+//
+// YouTube refuses some uploads without a signed-in account (age restriction, "confirm you're not a bot") or in some
+// countries. The same song is usually up more than once (the album track, the music video, a lyric video): play
+// the closest confident match instead, and remember the swap (data/alternates.json).
+
+const alternatesFile = () => path.join(config.dataDir, "alternates.json");
+let alternates: Record<string, string> | null = null;
+
+function knownAlternates(): Record<string, string> {
+  if (alternates) return alternates;
+  try {
+    alternates = JSON.parse(readFileSync(alternatesFile(), "utf8")) as Record<string, string>;
+  } catch {
+    alternates = {};
+  }
+  return alternates;
+}
+
+function rememberAlternate(id: string, alt: string | null) {
+  const all = knownAlternates();
+  if (alt) all[id] = alt;
+  else delete all[id];
+  const keys = Object.keys(all);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 500))) delete all[k];
+  try {
+    writeFileSync(alternatesFile(), JSON.stringify(all));
+  } catch {
+    /* remembered for this session */
+  }
+}
+
+/** YouTube's reason in plain words: "sign in" means the video needs an account this app doesn't use. */
+function explainRefusal(err: unknown): unknown {
+  const text = String((err as Error)?.message ?? "");
+  if (/sign in|log ?in|confirm (your age|you)/i.test(text)) return new HttpError(403, msg("needsAccount"));
+  if (/country|region|not available in your/i.test(text)) return new HttpError(403, msg("notInCountry"));
+  return err;
+}
+
+async function resolveAlternate(id: string, err: unknown): Promise<Resolved> {
+  const known = knownAlternates()[id];
+  if (known) {
+    try {
+      return { ...(await resolveOnly(known)), id };
+    } catch {
+      rememberAlternate(id, null);
+    }
+  }
+  const info = await trackInfo(id, "en").catch(() => null);
+  if (!info) throw explainRefusal(err);
+  const want = { title: info.title, artist: info.artist, duration: info.duration };
+  const results = (await search(`${info.title} ${info.artist}`, "song", "en").catch(() => [])).filter((t) => t.id !== id);
+  const { options, doubtful } = rankFor(results, want);
+  if (!doubtful) {
+    for (const candidate of options.slice(0, 3)) {
+      // Each one has to fit on its own, not only the best: never swap in a different song.
+      if (rankFor([candidate], want).doubtful) continue;
+      try {
+        const resolved = await resolveOnly(candidate.id);
+        rememberAlternate(id, candidate.id);
+        return { ...resolved, id };
+      } catch {
+        /* blocked too: next */
+      }
+    }
+  }
+  throw explainRefusal(err);
+}
+
+/** The streams of one video: yt-dlp, then YouTube's own clients directly. */
+function resolveOnly(id: string): Promise<Resolved> {
   const done = resolvedAt.get(id);
   if (done && done.expiresAt > Date.now()) return Promise.resolve(done);
   const inflight = cache.get(id);
@@ -204,6 +278,15 @@ export function resolveStreams(id: string): Promise<Resolved> {
 
   cache.set(id, job);
   return job;
+}
+
+/** The streams of a video; when YouTube won't give them, those of another upload of the same song. */
+export function resolveStreams(id: string): Promise<Resolved> {
+  return resolveOnly(id).catch(async (err) => {
+    const resolved = await resolveAlternate(id, err);
+    resolvedAt.set(id, resolved);
+    return resolved;
+  });
 }
 
 export function invalidate(id: string) {

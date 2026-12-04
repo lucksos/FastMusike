@@ -1,15 +1,22 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, ipcMain, Menu, screen, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, screen, shell } from "electron";
 import type { RunningServer } from "../../server/src/app.js";
 import { backupLibraryOnUpdate } from "./backup.js";
+import { googleConfigured, googleSignOut, googleToken } from "./google.js";
+import * as updater from "./updater.js";
 
 // No top-level await in this file: Electron only fires "ready" after the entry module finishes
 // evaluating, so awaiting it at the top level would hang forever.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 4280; // fixed so the web origin (and its saved settings) stays the same between launches
+// Fixed so the web origin (and its saved settings) stays the same between launches. FastMusike uses its own, so it
+// can run next to the original Musike (4280) without either losing its settings.
+const PORT = 4281;
+/** Identify song from anywhere in Windows (FastMusike). */
+const IDENTIFY_SHORTCUT = "CommandOrControl+Alt+I";
 const isMac = process.platform === "darwin";
 
 if (!app.requestSingleInstanceLock()) {
@@ -114,7 +121,7 @@ function createMainWindow(url: string): BrowserWindow {
     minWidth: 380,
     minHeight: 560,
     show: false,
-    title: "Musike",
+    title: "FastMusike",
     icon: path.join(here, "icon.png"),
     backgroundColor: THEME.dark.color,
     // Our own title bar (drawn by the web app) with the native window buttons on top of it:
@@ -181,6 +188,8 @@ async function launch() {
   clearInterval(report);
   mainWindow = createMainWindow(`http://127.0.0.1:${server.port}`);
   mainWindow.once("ready-to-show", () => splash.destroy());
+  // Another app may own the shortcut already: then it's only the button in Search.
+  if (!globalShortcut.isRegistered(IDENTIFY_SHORTCUT)) globalShortcut.register(IDENTIFY_SHORTCUT, identifyFromShortcut);
 }
 
 ipcMain.on("musike:theme", (event, theme: "dark" | "light") => {
@@ -206,6 +215,29 @@ ipcMain.on("musike:retry", (event) => {
   void launch();
   failed?.destroy();
 });
+
+// FastMusike: Google sign-in for Drive, self-update, this computer's name for "continue listening".
+ipcMain.handle("fastmusike:google-configured", () => googleConfigured);
+ipcMain.handle("fastmusike:google-token", (_e, interactive: unknown) => googleToken(interactive === true));
+ipcMain.handle("fastmusike:google-sign-out", () => googleSignOut());
+ipcMain.handle("fastmusike:device-name", () => os.hostname() || "Windows");
+ipcMain.handle("fastmusike:update-installed", () => updater.installed());
+ipcMain.handle("fastmusike:update-check", () => updater.check());
+ipcMain.handle("fastmusike:update-download", (event, info: updater.UpdateInfo) =>
+  updater.download(info, (fraction) => event.sender.send("fastmusike:update-progress", fraction)),
+);
+ipcMain.handle("fastmusike:update-install", (_e, file: string) => updater.install(file));
+ipcMain.handle("fastmusike:update-browser", (_e, url: string) => updater.openInBrowser(url));
+
+function identifyFromShortcut() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.webContents.send("fastmusike:identify");
+}
+
+app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("second-instance", () => {
   if (!mainWindow) return;

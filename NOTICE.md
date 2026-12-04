@@ -12,9 +12,10 @@ or later:
   (from `songrec/src/core/fingerprinting/algorithm.rs` and `signature_format.rs`)
 - `mobile/android/app/src/main/java/app/musike/android/shazam/ShazamClient.java` — the recognition request
   (from `communication.rs` and `http_task.rs`)
+- `server/src/shazam.ts` — both of the above, ported to TypeScript for the Windows app
 
-Those files are distributed under the GPL-3.0-or-later. Because the Android app (APK) includes them, the APK as a
-whole is distributed under the terms of the GPL-3.0-or-later; the MIT-licensed Musike code it is built from
+Those files are distributed under the GPL-3.0-or-later. Because the Android app (APK) and the Windows app
+(installer) include them, each of them as a whole is distributed under the terms of the GPL-3.0-or-later; the MIT-licensed Musike code it is built from
 remains available under the MIT License as well. The full GPL text: https://www.gnu.org/licenses/gpl-3.0.html
 
 The recognition uses Shazam's servers through the same unofficial endpoint as SongRec. It is not an official

@@ -22,6 +22,32 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.18 — FastMusike para Windows
+
+**Novidades**
+- **Instalador do Windows** em cada Release, ao lado do APK: `FastMusike-Setup-<versão>.exe`. É um programa
+  separado do Musike original (nome, pasta `%APPDATA%\FastMusike` e biblioteca próprios), então os dois podem ficar
+  instalados juntos. Na primeira vez, importe um backup do Musike ou do celular (Ajustes › Backup).
+- Tudo o que é comum já vem junto: fluidez das listas, "Salvar em" várias playlists, busca dentro da playlist e
+  importação de playlists (link do YouTube, CSV do Spotify, Google Takeout, M3U e TXT).
+- **Atualização automática** (Ajustes › Atualizações): o app procura a versão nova nas Releases, baixa o instalador e
+  instala sozinho por cima, abrindo de novo no fim. A biblioteca é copiada antes, como em toda atualização.
+- **Backup no Google Drive, sincronização de playlists e favoritas e "continuar de onde parou"**, os mesmos dos
+  celulares e na mesma área oculta do Drive: o PC entra na sincronização como mais um aparelho. O login abre o
+  Google no navegador. Precisa de um cliente OAuth do tipo "App para computador" no Google Cloud (passo a passo no
+  [README](README.md#fastmusike-no-windows)).
+- **Identificar música** pelo microfone do computador: botão na Busca e **Ctrl+Alt+I** em qualquer lugar do Windows,
+  mesmo com o app em segundo plano. A assinatura do áudio é calculada no próprio PC (`server/src/shazam.ts`); só ela
+  vai ao Shazam.
+- **Outro envio quando o YouTube bloqueia**: como no celular desde a fast.13, o PC toca outro envio da mesma música
+  quando o YouTube pede login ou bloqueia o país, e lembra a troca.
+
+**Por dentro**
+- Um só processo de compilação gera o APK e o instalador e publica os dois na mesma Release. Se o Windows falhar, o
+  Android sai mesmo assim.
+- A escolha da versão certa de uma música (título, artista, duração) virou código comum ao servidor e ao app
+  (`server/src/songMatch.ts`).
+
 ## fast.17 — sincronização entre aparelhos e "continuar de onde parou"
 
 **Novidades** (precisam do Backup no Google Drive conectado nos aparelhos, com a mesma conta Google)

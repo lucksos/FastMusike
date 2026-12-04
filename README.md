@@ -15,7 +15,38 @@
 > - importação de playlists: link do YouTube/YouTube Music, CSV do Spotify (Exportify), Google Takeout, TuneMyMusic,
 >   M3U e TXT, sem limite de 50 músicas.
 >
+> - **Windows**: o mesmo app, com atualização automática, Drive, sincronização com os celulares e Identificar
+>   música (Ctrl+Alt+I). Veja [FastMusike no Windows](#fastmusike-no-windows).
+>
 > Tudo o que mudou, versão por versão: **[CHANGELOG.md](CHANGELOG.md)**. O resto deste README é o do Musike original.
+
+## FastMusike no Windows
+
+Baixe `FastMusike-Setup-<versão>.exe` na [Release mais recente](https://github.com/lucksos/FastMusike/releases/latest)
+e instale. O Windows pode avisar que o instalador não é assinado ("O Windows protegeu o computador"): clique em
+**Mais informações › Executar assim mesmo**. Depois disso o app se atualiza sozinho.
+
+É um programa separado do Musike original, com a própria biblioteca. Na primeira vez, importe um backup
+(Ajustes › Backup › Importar) ou conecte o Google Drive para receber as playlists dos celulares.
+
+### Google Drive no Windows (uma vez só)
+
+O login do Google no computador usa um cliente OAuth do tipo **App para computador**, diferente do cliente Android:
+
+1. No [Google Cloud](https://console.cloud.google.com), no mesmo projeto do cliente Android, abra
+   **Google Auth Platform › Clientes › Criar cliente**.
+2. Tipo de aplicativo: **App para computador**. Nome: `FastMusike Windows`. Clique em **Criar**.
+3. Na janela que aparece, copie o **ID do cliente** e a **Chave secreta do cliente**.
+4. No GitHub, em **Settings › Secrets and variables › Actions › New repository secret**, crie:
+   - `GOOGLE_DESKTOP_CLIENT_ID` com o ID do cliente;
+   - `GOOGLE_DESKTOP_CLIENT_SECRET` com a chave secreta.
+5. A próxima compilação já sai com o Drive ligado. No app: Ajustes › Backup no Google Drive › Conectar; o login
+   abre no navegador.
+
+O escopo é o mesmo do Android (`drive.appdata`, a área oculta do app), então o PC e os celulares enxergam os mesmos
+backups e a mesma sincronização. O Google descreve a "chave secreta" de apps de computador como não confidencial:
+ela só faz parte do protocolo e vai dentro do instalador.
+
 
 <div align="center">
 

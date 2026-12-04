@@ -1,19 +1,23 @@
-# FastMusike: builds the Android app on every push to main and publishes it as a GitHub Release
-# (tag fast-<version>, e.g. fast-1.5.1-fast.7). The app's updater (Settings > Updates) installs the newest one.
+# FastMusike: builds the Android app and the Windows app on every push to main and publishes both in one GitHub
+# Release (tag fast-<version>, e.g. fast-1.5.1-fast.18): FastMusike-<version>.apk and
+# FastMusike-Setup-<version>.exe. Each app's updater (Settings > Updates) installs the newest one.
+# A failed Windows build doesn't hold back the Android release (and the Windows updater skips releases without
+# an installer).
 #
-# Only Android is built here; release.yml (all platforms, Musike's own v* tags) is left as it was upstream.
-# The whole project is still type-checked and the web app built, since the web code is shared by every platform.
+# release.yml (all platforms, Musike's own v* tags) is left as it was upstream.
 #
-# Needs four repository secrets (Settings > Secrets and variables > Actions), the same key for every build so each
-# version installs over the previous one: MUSIKE_KEYSTORE_BASE64, MUSIKE_KEYSTORE_PASSWORD, MUSIKE_KEY_ALIAS,
-# MUSIKE_KEY_PASSWORD.
+# Secrets (Settings > Secrets and variables > Actions):
+# - Android signing, the same key for every build so each version installs over the previous one:
+#   MUSIKE_KEYSTORE_BASE64, MUSIKE_KEYSTORE_PASSWORD, MUSIKE_KEY_ALIAS, MUSIKE_KEY_PASSWORD.
+# - Optional, the Google "Desktop app" OAuth client for Drive on Windows: GOOGLE_DESKTOP_CLIENT_ID,
+#   GOOGLE_DESKTOP_CLIENT_SECRET. Without them the Windows app simply doesn't offer Drive.
 #
 # Pushes that only touch the ignored paths below (or empty commits) don't build; "Run workflow" on the Actions page
 # builds on demand.
 #
-# When a build fails, the log is attached to a pre-release called "ci-log" (removed again by the next good build),
+# When a build fails, its log is attached to a pre-release called "ci-log" (removed again by the next good build),
 # so it can be read without access to the Actions logs.
-name: Android (FastMusike)
+name: Build (FastMusike)
 
 on:
   push:
@@ -21,7 +25,6 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
-      - "desktop/**"
       - "mobile/ios/**"
       - "Dockerfile"
       - "docker-compose.yml"
@@ -39,6 +42,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
     env:
       LOG: ${{ github.workspace }}/../build.log
       GH_TOKEN: ${{ github.token }}
@@ -77,6 +82,7 @@ jobs:
           echo "MUSIKE_KEYSTORE=$RUNNER_TEMP/fastmusike-release.jks" >> "$GITHUB_ENV"
 
       - name: Build the APK
+        id: apk
         env:
           MUSIKE_KEYSTORE_PASSWORD: ${{ secrets.MUSIKE_KEYSTORE_PASSWORD }}
           MUSIKE_KEY_ALIAS: ${{ secrets.MUSIKE_KEY_ALIAS }}
@@ -93,25 +99,106 @@ jobs:
           version="${base}-fast.${FAST_BUILD}"
           mv "$apk" "release/FastMusike-${version}.apk"
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Publish the release
-        run: |
-          {
-            echo "FastMusike ${VERSION} (Android)."
-            echo
-            echo "Commit: ${GITHUB_SHA::7}"
-            echo
-            git log -1 --format=%B
-          } > "$RUNNER_TEMP/notes.md"
-          gh release create "fast-${VERSION}" "release/FastMusike-${VERSION}.apk" \
-            --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
-          gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: release/FastMusike-${{ env.VERSION }}.apk
+          retention-days: 3
 
       - name: Keep the failure log
         if: failure()
         run: |
           [ -f "$LOG" ] || echo "No log was written." > "$LOG"
-          tail -n 400 "$LOG" > "$RUNNER_TEMP/build-log.txt"
-          gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
-          gh release create ci-log "$RUNNER_TEMP/build-log.txt" --prerelease --target "$GITHUB_SHA" \
-            --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The log is attached."
+          tail -n 400 "$LOG" > "$RUNNER_TEMP/build-log-android.txt"
+          gh release view ci-log >/dev/null 2>&1 || gh release create ci-log --prerelease --target "$GITHUB_SHA" \
+            --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The logs are attached."
+          gh release upload ci-log "$RUNNER_TEMP/build-log-android.txt" --clobber
+
+  windows:
+    runs-on: windows-latest
+    env:
+      LOG: ${{ github.workspace }}/../build-windows.log
+      GH_TOKEN: ${{ github.token }}
+      FAST_BUILD: ${{ github.run_number }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: |
+          set -o pipefail
+          pnpm install --frozen-lockfile 2>&1 | tee -a "$LOG"
+
+      - name: Version
+        run: |
+          base=$(node -p "require('./mobile/package.json').version")
+          version="${base}-fast.${FAST_BUILD}"
+          node -e "const f='desktop/package.json';const p=require('./'+f);p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\\n')" "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build the Windows installer
+        env:
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          set -o pipefail
+          pnpm --filter musike-desktop dist 2>&1 | tee -a "$LOG"
+          exe=$(ls release/*-Windows.exe 2>/dev/null | head -1)
+          if [ -z "$exe" ]; then
+            { echo "No installer was produced:"; ls -l release; } | tee -a "$LOG"
+            exit 1
+          fi
+          mv "$exe" "release/FastMusike-Setup-${VERSION}.exe"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: release/FastMusike-Setup-${{ env.VERSION }}.exe
+          retention-days: 3
+
+      - name: Keep the failure log
+        if: failure()
+        run: |
+          [ -f "$LOG" ] || echo "No log was written." > "$LOG"
+          tail -n 400 "$LOG" > "$RUNNER_TEMP/build-log-windows.txt"
+          gh release view ci-log >/dev/null 2>&1 || gh release create ci-log --prerelease --target "$GITHUB_SHA" \
+            --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The logs are attached."
+          gh release upload ci-log "$RUNNER_TEMP/build-log-windows.txt" --clobber
+
+  publish:
+    needs: [apk, windows]
+    # The Android app is released even when the Windows build failed.
+    if: ${{ always() && needs.apk.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.apk.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish the release
+        run: |
+          files=("release/FastMusike-${VERSION}.apk")
+          [ -f "release/FastMusike-Setup-${VERSION}.exe" ] && files+=("release/FastMusike-Setup-${VERSION}.exe")
+          {
+            echo "FastMusike ${VERSION} (Android$([ ${#files[@]} -gt 1 ] && echo " e Windows"))."
+            echo
+            echo "Commit: ${GITHUB_SHA::7}"
+            echo
+            git log -1 --format=%B
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "fast-${VERSION}" "${files[@]}" \
+            --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          if [ "${{ needs.windows.result }}" = "success" ]; then gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true; fi

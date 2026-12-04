@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import type { IdentifiedSong } from "../lib/api";
 import { cn } from "../lib/format";
 import { songKey, useIdentify } from "../stores/identify";
+import { fastDesktop } from "../lib/fastDesktop";
 
 /** Songs identified by listening (in the app or from the Quick Settings tile), newest first. */
 export default function Identified() {
@@ -53,7 +54,7 @@ export default function Identified() {
 
       {available && (
         <p className="px-4 pb-3 text-xs text-fg-3 md:px-6">
-          {t.identify.tileHint}
+          {fastDesktop ? t.identify.tileHintPc : t.identify.tileHint}
         </p>
       )}
 
@@ -61,7 +62,7 @@ export default function Identified() {
         <EmptyState
           icon={<WaveformIcon size={28} />}
           title={t.identify.empty}
-          body={t.identify.emptyBody}
+          body={fastDesktop ? t.identify.emptyBodyPc : t.identify.emptyBody}
         />
       ) : (
         <ul className="flex flex-col px-2 md:px-3">
