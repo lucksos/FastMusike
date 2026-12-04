@@ -22,7 +22,7 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.18 — FastMusike para Windows
+## fast.18 e fast.19 — FastMusike para Windows
 
 **Novidades**
 - **Instalador do Windows** em cada Release, ao lado do APK: `FastMusike-Setup-<versão>.exe`. É um programa
@@ -45,6 +45,8 @@ Resumo por tema, depois o detalhe versão por versão:
 **Por dentro**
 - Um só processo de compilação gera o APK e o instalador e publica os dois na mesma Release. Se o Windows falhar, o
   Android sai mesmo assim.
+- Na fast.18 o instalador do Windows ficou de fora por um erro de configuração na compilação; a fast.19 é a primeira
+  com o `.exe`.
 - A escolha da versão certa de uma música (título, artista, duração) virou código comum ao servidor e ao app
   (`server/src/songMatch.ts`).
 

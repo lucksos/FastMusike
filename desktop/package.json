@@ -5,6 +5,10 @@
   "description": "Your music, uninterrupted.",
   "author": "Musike",
   "homepage": "https://github.com/lucksos/FastMusike",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lucksos/FastMusike.git"
+  },
   "desktopName": "fastmusike.desktop",
   "private": true,
   "main": "dist/main.mjs",
@@ -115,7 +119,15 @@
       "language": "1033",
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "lucksos",
+        "repo": "FastMusike",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
