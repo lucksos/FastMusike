@@ -21,7 +21,7 @@ text = open("CHANGELOG.md", encoding="utf-8").read()
 parts = re.split(r"^## (fast\.\d+) — (.*)$", text, flags=re.M)
 sections = {parts[i]: (parts[i + 1].strip(), parts[i + 2].strip()) for i in range(1, len(parts), 3)}
 
-releases = json.loads(gh("api", "repos/{owner}/{repo}/releases?per_page=100", "--jq", "[.[] | {tag_name, target_commitish}]"))
+releases = json.loads(gh("api", "repos/{owner}/{repo}/releases?per_page=100", "--jq", "[.[] | {tag_name, target_commitish, assets: [.assets[].name]}]"))
 for release in releases:
     tag = release["tag_name"]
     found = re.search(r"-(fast\.\d+)$", tag)
@@ -29,8 +29,9 @@ for release in releases:
         continue
     title, body = sections[found.group(1)]
     version = tag.removeprefix("fast-")
+    systems = "Android e Windows" if any(name.endswith(".exe") for name in release.get("assets", [])) else "Android"
     notes = (
-        f"**FastMusike {version} (Android): {title}**\n\n{body}\n\n---\n"
+        f"**FastMusike {version} ({systems}): {title}**\n\n{body}\n\n---\n"
         f"Commit: {release['target_commitish'][:7]} · Histórico completo: [CHANGELOG.md]({CHANGELOG_URL})\n"
     )
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as f:
