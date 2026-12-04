@@ -13,7 +13,8 @@ import { app, BrowserWindow, safeStorage, shell } from "electron";
  *
  * The client id and "secret" come from the build (GitHub secrets GOOGLE_DESKTOP_CLIENT_ID and
  * GOOGLE_DESKTOP_CLIENT_SECRET, an OAuth client of type "Desktop app"). Google says outright that a desktop app's
- * secret can't be kept secret; it's only part of the protocol. Without them, Drive is simply not offered.
+ * secret can't be kept secret; it's only part of the protocol. Without them, Drive is simply not offered
+ * (FastMusike's builds have them from fast.21 on).
  * The refresh token is kept encrypted with Windows' own data protection (safeStorage), in userData/google.bin.
  */
 

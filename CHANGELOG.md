@@ -22,6 +22,13 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.21 — Google Drive no Windows
+
+- A compilação do Windows passou a levar o cliente do Google ("App para computador"): Ajustes › Backup no Google
+  Drive aparece e o login abre no navegador. Com isso o PC entra no backup, na sincronização de playlists e
+  favoritas e no "continuar de onde parou", junto com os celulares.
+- No Android, nada muda: igual à fast.17.
+
 ## fast.20 — Windows: Drive só quando configurado
 
 - No Windows, a seção Backup no Google Drive só aparece quando a compilação tem o cliente do Google (segredos
