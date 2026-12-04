@@ -22,6 +22,12 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.20 — Windows: Drive só quando configurado
+
+- No Windows, a seção Backup no Google Drive só aparece quando a compilação tem o cliente do Google (segredos
+  `GOOGLE_DESKTOP_CLIENT_ID` e `GOOGLE_DESKTOP_CLIENT_SECRET`), em vez de aparecer e dar erro ao conectar.
+- No Android, nada muda: igual à fast.19.
+
 ## fast.19 — FastMusike para Windows
 
 **Novidades**
