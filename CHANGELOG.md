@@ -22,6 +22,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.22 — tela do Google Drive mais clara
+
+- Ajustes › Google Drive foi reorganizado em três blocos, cada um com título e explicação do que faz:
+  **Backups** (cópias completas para restaurar), **Sincronização entre aparelhos** (playlists e favoritas iguais em
+  todos) e **Continuar de onde parou**.
+- Cada data diz de quem é: "Último backup feito por este aparelho" e "Última sincronização deste aparelho". A lista
+  de backups para restaurar avisa que reúne os backups de todos os aparelhos.
+- A tela mostra o nome deste aparelho, que é como os outros o veem (por exemplo, no cartão "Continuar do …").
+- Também explica quando a sincronização acontece sozinha e o que "Desconectar este aparelho" faz.
+
 ## fast.21 — Google Drive no Windows
 
 - A compilação do Windows passou a levar o cliente do Google ("App para computador"): Ajustes › Backup no Google
