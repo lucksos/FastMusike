@@ -171,6 +171,8 @@ export const en = {
     serverDown: "Can't reach the Musike server. Is it running?",
     streamFailed: "YouTube stopped serving this track. Try it again in a moment.",
     offline: "You're offline. Connect to the internet to play music.",
+    manyFailed:
+      "Several songs in a row didn't play, so I stopped rather than skip the whole queue. It's usually the connection or YouTube acting up: press play to try again.",
     httpError: (status: number) => `Error ${status}`,
   },
 

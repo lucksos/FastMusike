@@ -67,8 +67,18 @@ public class PlaybackService extends Service {
         void onAction(String action, double position);
     }
 
+    /**
+     * Answers a button natively when the player can (MusikeAudioPlugin: ExoPlayer and its queue of upcoming songs),
+     * so it works at once even while Android keeps the app's JavaScript asleep. Returns false to pass the button on
+     * to the app.
+     */
+    interface Transport {
+        boolean handle(String action, double position);
+    }
+
     static final NowPlaying state = new NowPlaying();
     static Listener listener;
+    static Transport transport;
     private static PlaybackService instance;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -76,6 +86,19 @@ public class PlaybackService extends Service {
     private NotificationManager notifications;
     private PowerManager.WakeLock wakeLock;
     private boolean foreground;
+    /**
+     * How long the service stays in the foreground after a pause. Out of the foreground, Android may freeze the app
+     * (Android 11+ freezes apps in the background), and the lock screen's play button then waits until the app is
+     * opened. Ten minutes covers the usual pauses; the notification can't be swiped away during them.
+     */
+    private static final long PAUSED_FOREGROUND_MS = 10 * 60 * 1000L;
+    private boolean leaveScheduled;
+    private final Runnable leaveForeground = () -> {
+        leaveScheduled = false;
+        if (state.playing || !foreground) return;
+        stopForeground(STOP_FOREGROUND_DETACH);
+        foreground = false;
+    };
     private boolean noisyRegistered;
     private String artworkUrl = "";
     private Bitmap artwork;
@@ -193,6 +216,7 @@ public class PlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        main.removeCallbacks(leaveForeground);
         instance = null;
         releaseWakeLock();
         setNoisyReceiver(false);
@@ -209,6 +233,7 @@ public class PlaybackService extends Service {
     }
 
     private void emit(String action, double position) {
+        if (transport != null && transport.handle(action, position)) return;
         if (listener != null) listener.onAction(action, position);
     }
 
@@ -218,19 +243,22 @@ public class PlaybackService extends Service {
         session.setPlaybackState(playbackState());
         Notification notification = buildNotification();
         if (state.playing) {
-            // Renewed by every progress report from the app; lapses if the app stops reporting.
+            main.removeCallbacks(leaveForeground);
+            leaveScheduled = false;
+            // Renewed by every progress report; lapses if nothing reports.
             wakeLock.acquire(30 * 60 * 1000L);
             setNoisyReceiver(true);
             goForeground(notification);
         } else {
+            // No need to keep the CPU awake while paused: a button press wakes the phone by itself.
             releaseWakeLock();
             setNoisyReceiver(false);
-            if (foreground) {
-                // Paused: the notification stays (and can be swiped away), but Android may reclaim the service.
-                stopForeground(STOP_FOREGROUND_DETACH);
-                foreground = false;
-            }
             notifications.notify(NOTIFICATION_ID, notification);
+            if (foreground && !leaveScheduled) {
+                // Paused: stay in the foreground (so Android doesn't freeze the app) for a while, then let go.
+                leaveScheduled = true;
+                main.postDelayed(leaveForeground, PAUSED_FOREGROUND_MS);
+            }
         }
     }
 

@@ -22,6 +22,26 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.23 — botões da tela de bloqueio e música que parava
+
+**Problemas resolvidos**
+- **Botões da tela de bloqueio e da notificação que não respondiam** até abrir o app (e depois chegavam todos de uma
+  vez). Os botões passavam pelo JavaScript do app, que o Android adormece ou congela com a tela apagada, sobretudo
+  depois de uma pausa. Agora o player nativo responde na hora a tocar, pausar, avançar, voltar e arrastar a barra,
+  sem depender do app acordado. Só o que exige o app (fim da fila, rádio, repetir uma) ainda passa por ele.
+- **Música que parava de vez em quando** ao trocar de faixa. O player nativo só conhecia a próxima música; depois
+  dela, dependia do app acordado para saber qual vinha em seguida. Agora ele recebe as **próximas 3**, com título,
+  artista e capa, e segue sozinho. A notificação e a tela de bloqueio mostram a música nova assim que ela começa.
+- **"Todas as músicas indisponíveis"** depois de um tempo parado: quando várias faixas falhavam seguidas (conexão
+  voltando, YouTube instável), o app pulava a fila inteira e marcava tudo como impossível de tocar. Agora, depois de
+  **3 falhas seguidas** (ou sem internet), ele para e avisa; play tenta de novo.
+
+**O que mudou também**
+- Depois de pausar, o app fica mais **10 minutos** em primeiro plano (a notificação não pode ser arrastada para
+  fora nesse tempo), para o Android não congelá-lo e o play da tela de bloqueio responder na hora. Depois disso,
+  volta ao comportamento normal.
+- "Voltar" na tela de bloqueio: com mais de 3 s de música volta ao começo; antes disso, vai para a música anterior.
+
 ## fast.22 — tela do Google Drive mais clara
 
 - Ajustes › Google Drive foi reorganizado em três blocos, cada um com título e explicação do que faz:

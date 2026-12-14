@@ -1,12 +1,15 @@
 package app.musike.android;
 
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.DefaultDataSource;
@@ -14,12 +17,14 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import org.json.JSONObject;
 
 /**
  * Plays the music natively (Media3 ExoPlayer) instead of in the WebView, the way the iOS app already does
@@ -30,13 +35,22 @@ import java.io.File;
  *
  * Driven by web/src/lib/audio.ts (NativeAudio) through web/src/native/audio.ts: "command" in, "event" out.
  *
- * The app also hands over the next song ahead of time ("next"): ExoPlayer moves on to it by itself when the current
- * one ends ("advanced"), gaplessly, without waiting for the app's JavaScript, which Android may slow down or freeze
- * while the screen is off.
+ * FastMusike: with the screen off, Android may slow down or freeze the app's JavaScript (above all after a pause).
+ * So the native side doesn't depend on it to keep the music going:
+ * - the app hands over the next few songs ahead of time, with their title, artist and cover ("queue"); ExoPlayer
+ *   moves through them by itself and keeps the song before the current one for "previous";
+ * - the buttons of the notification, the lock screen and headphones are answered here first (PlaybackService's
+ *   Transport): play, pause, seek, next and previous happen at once, and the app learns about them from the usual
+ *   events ("playing", "paused", "seeked", "advanced") whenever it runs again. Only what needs the app (the end of
+ *   the queue, radio, repeat) is passed on to it;
+ * - the notification and the lock screen show the new song as soon as ExoPlayer moves on.
  * All player calls happen on the main thread, as ExoPlayer requires.
  */
 @CapacitorPlugin(name = "MusikeAudio")
 public class MusikeAudioPlugin extends Plugin {
+
+    private static final String EXTRA_DURATION = "duration";
+    private static final String EXTRA_ARTWORK = "artwork";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
@@ -52,6 +66,11 @@ public class MusikeAudioPlugin extends Plugin {
         }
     };
 
+    @Override
+    public void load() {
+        PlaybackService.transport = this::transport;
+    }
+
     @PluginMethod
     public void command(PluginCall call) {
         String cmd = call.getString("cmd", "");
@@ -61,12 +80,15 @@ public class MusikeAudioPlugin extends Plugin {
         boolean flag = Boolean.TRUE.equals(call.getBoolean("value", false));
         String ua = call.getString("userAgent");
         String id = call.getString("id", "");
+        JSObject meta = call.getObject("meta");
+        JSArray items = call.getArray("items");
+        String after = call.getString("after", "");
         call.resolve();
         main.post(() -> {
             if (ua != null) userAgent = ua;
             switch (cmd) {
                 case "load":
-                    load(url);
+                    load(url, id, meta);
                     break;
                 case "play":
                     if (player != null) {
@@ -74,8 +96,19 @@ public class MusikeAudioPlugin extends Plugin {
                         player.play();
                     }
                     break;
+                case "queue":
+                    setQueue(items, after);
+                    break;
                 case "next":
-                    setNext(url, id);
+                    // Older form: one song.
+                    JSArray one = new JSArray();
+                    if (url != null && !url.isEmpty()) {
+                        JSObject item = new JSObject();
+                        item.put("url", url);
+                        item.put("id", id);
+                        one.put(item);
+                    }
+                    setQueue(one, "");
                     break;
                 case "pause":
                     if (player != null) player.pause();
@@ -142,7 +175,20 @@ public class MusikeAudioPlugin extends Plugin {
         return uri;
     }
 
-    private void load(String link) {
+    /** A song for ExoPlayer, carrying what the notification shows when the player moves to it on its own. */
+    private MediaItem item(Uri uri, String id, JSONObject meta) {
+        MediaMetadata.Builder m = new MediaMetadata.Builder();
+        Bundle extras = new Bundle();
+        if (meta != null) {
+            m.setTitle(meta.optString("title", "")).setArtist(meta.optString("artist", "")).setAlbumTitle(meta.optString("album", ""));
+            extras.putString(EXTRA_ARTWORK, meta.optString("artwork", ""));
+            extras.putDouble(EXTRA_DURATION, meta.optDouble("duration", 0));
+        }
+        m.setExtras(extras);
+        return new MediaItem.Builder().setUri(uri).setMediaId(id == null ? "" : id).setMediaMetadata(m.build()).build();
+    }
+
+    private void load(String link, String id, JSONObject meta) {
         readySent = false;
         main.removeCallbacks(ticker);
         if (link == null || link.isEmpty()) {
@@ -158,21 +204,107 @@ public class MusikeAudioPlugin extends Plugin {
             return;
         }
         ExoPlayer p = player();
-        // Replaces everything, including a song queued as next.
-        p.setMediaItem(MediaItem.fromUri(uri));
+        // Replaces everything, including the songs queued after it.
+        p.setMediaItem(item(uri, id, meta));
         p.prepare();
     }
 
-    /** Queues (or, with an empty link, forgets) the song that follows the current one. */
-    private void setNext(String link, String id) {
+    /**
+     * Replaces the songs after the current one with these ({url, id, title, artist, album, artwork, duration}),
+     * in order. An empty list forgets them (the end of the queue: what follows is the app's to decide).
+     */
+    private void setQueue(JSArray items, String after) {
         if (player == null || player.getMediaItemCount() == 0) return;
+        MediaItem now = player.getCurrentMediaItem();
+        // Meant to follow another song: the player moved on since; the app sends a fresh list when it catches up.
+        if (after != null && !after.isEmpty() && now != null && !after.equals(now.mediaId)) return;
         int current = player.getCurrentMediaItemIndex();
         int count = player.getMediaItemCount();
         if (count > current + 1) player.removeMediaItems(current + 1, count);
-        if (link == null || link.isEmpty()) return;
-        Uri uri = resolve(link);
-        if (uri == null) return;
-        player.addMediaItem(new MediaItem.Builder().setUri(uri).setMediaId(id).build());
+        if (items == null) return;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject o = items.optJSONObject(i);
+            if (o == null) continue;
+            String link = o.optString("url", "");
+            if (link.isEmpty()) continue;
+            Uri uri = resolve(link);
+            if (uri == null) break; // an offline file that's gone: stop the native run there, the app takes over
+            player.addMediaItem(item(uri, o.optString("id", ""), o));
+        }
+    }
+
+    /**
+     * The notification, lock screen and headphone buttons, answered right here when ExoPlayer can do it on its own.
+     * False passes the action on to the app.
+     */
+    private boolean transport(String action, double position) {
+        if (player == null || player.getMediaItemCount() == 0 || player.getPlayerError() != null) return false;
+        switch (action) {
+            case "play":
+                // At the very end of the queue, what plays next (repeat, radio) is the app's call.
+                if (player.getPlaybackState() == Player.STATE_ENDED) return false;
+                player.play();
+                return true;
+            case "pause":
+                player.pause();
+                return true;
+            case "seek":
+                if (position < 0) return false;
+                player.seekTo(Math.round(position * 1000));
+                return true;
+            case "next": {
+                if (!player.hasNextMediaItem()) return false;
+                // Repeat one queues the same song again: "next" there means the next song in the list, the app's call.
+                MediaItem now = player.getCurrentMediaItem();
+                MediaItem following = player.getMediaItemAt(player.getNextMediaItemIndex());
+                if (now != null && now.mediaId.equals(following.mediaId)) return false;
+                player.seekToNextMediaItem();
+                player.play();
+                return true;
+            }
+            case "previous":
+                if (player.getCurrentPosition() > 3000) {
+                    player.seekTo(0);
+                    return true;
+                }
+                if (!player.hasPreviousMediaItem()) return false;
+                player.seekToPreviousMediaItem();
+                player.play();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Shows the current song in the notification and on the lock screen, without waiting for the app. */
+    private void showNowPlaying(MediaItem item) {
+        PlaybackService.NowPlaying state = PlaybackService.state;
+        MediaMetadata m = item.mediaMetadata;
+        if (m.title != null && m.title.length() > 0) {
+            state.title = m.title.toString();
+            state.artist = m.artist == null ? "" : m.artist.toString();
+            state.album = m.albumTitle == null ? "" : m.albumTitle.toString();
+            Bundle extras = m.extras;
+            if (extras != null) {
+                state.artwork = extras.getString(EXTRA_ARTWORK, state.artwork);
+                state.durationMs = Math.round(extras.getDouble(EXTRA_DURATION, 0) * 1000);
+            }
+        }
+        state.positionMs = 0;
+        state.positionAt = SystemClock.elapsedRealtime();
+        PlaybackService.refresh(getContext());
+    }
+
+    /** Keeps the notification's play/pause and clock right, also while the app's JavaScript is asleep. */
+    private void showState() {
+        if (player == null) return;
+        PlaybackService.NowPlaying state = PlaybackService.state;
+        state.playing = player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
+        state.positionMs = Math.max(0, player.getCurrentPosition());
+        state.positionAt = SystemClock.elapsedRealtime();
+        long duration = player.getDuration();
+        if (duration != C.TIME_UNSET && duration > 0) state.durationMs = duration;
+        PlaybackService.refresh(getContext());
     }
 
     private final Player.Listener listener = new Player.Listener() {
@@ -186,21 +318,27 @@ public class MusikeAudioPlugin extends Plugin {
             } else if (state == Player.STATE_ENDED) {
                 main.removeCallbacks(ticker);
                 sendTime();
+                showState();
                 emit("ended", new JSObject());
             }
         }
 
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
-            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || item == null) return;
-            // Moved on to the queued song by itself: tell the app which one, then drop the finished one.
+            // On its own at the end of a song, or by a button answered here (next/previous): not the app's loads.
+            if (item == null || (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)) {
+                return;
+            }
+            readySent = true; // the app learns the new song from "advanced"; "ready" is for its own loads
+            showNowPlaying(item);
             JSObject data = new JSObject();
             data.put("id", item.mediaId);
             emit("advanced", data);
             main.post(() -> {
                 if (player == null) return;
+                // Keep one song behind the current one, for "previous".
                 int current = player.getCurrentMediaItemIndex();
-                if (current > 0) player.removeMediaItems(0, current);
+                if (current > 1) player.removeMediaItems(0, current - 1);
                 sendTime();
             });
         }
@@ -214,12 +352,15 @@ public class MusikeAudioPlugin extends Plugin {
             } else {
                 sendTime();
             }
+            showState();
         }
 
         @Override
         public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-            // Paused by the system (a call, another app, headphones unplugged), not by the app: tell it.
-            if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) emit("paused", new JSObject());
+            // Paused here (a button, a call, another app, headphones unplugged) or by the app: the app ignores the
+            // news when it paused itself.
+            if (!playWhenReady) emit("paused", new JSObject());
+            showState();
         }
 
         @Override
@@ -232,6 +373,7 @@ public class MusikeAudioPlugin extends Plugin {
             JSObject data = new JSObject();
             data.put("position", newPosition.positionMs / 1000.0);
             emit("seeked", data);
+            showState();
         }
 
         @Override
@@ -271,6 +413,7 @@ public class MusikeAudioPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         main.removeCallbacks(ticker);
+        PlaybackService.transport = null;
         if (player != null) {
             player.removeListener(listener);
             player.release();

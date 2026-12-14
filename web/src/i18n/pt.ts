@@ -165,6 +165,8 @@ export const pt: Messages = {
     serverDown: "Servidor do Musike inacessível. Ele está rodando?",
     streamFailed: "O YouTube parou de entregar esta faixa. Tente de novo daqui a pouco.",
     offline: "Você está sem internet. Conecte-se para ouvir música.",
+    manyFailed:
+      "Várias músicas seguidas não tocaram, então parei para não pular a fila inteira. Costuma ser a conexão ou o YouTube instável: toque em play para tentar de novo.",
     httpError: (status) => `Erro ${status}`,
   },
 

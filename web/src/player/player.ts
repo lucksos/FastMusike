@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { getT, useT } from "../i18n";
 import { api, capabilities, explainStreamError, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
-import { createAudio } from "../lib/audio";
+import { createAudio, type QueuedSong, type SongMeta } from "../lib/audio";
 import { shuffled } from "../lib/format";
 import type { Track } from "../lib/types";
 import { useLibrary } from "../stores/library";
@@ -74,14 +74,28 @@ videoEl.className = "block h-full w-full object-contain bg-black";
 const mediaFor = (k: Kind): HTMLMediaElement => (k === "video" ? videoEl : audio);
 
 let loaded: { id: string; kind: Kind; quality: Quality } | null = null;
-/** The song handed to the native player as next (Android), or null. See syncNext. */
+/** The songs handed to the native player ahead (Android), as "id,id,id", or null. See syncNext. */
 let queuedNext: string | null = null;
 
 /** The Android native player can hold the next song and start it by itself (lib/audio.ts). */
 type QueueingAudio = HTMLMediaElement & {
   canQueueNext?: boolean;
-  preloadNext?: (next: { id: string; url: string } | null) => void;
+  preloadQueue?: (songs: QueuedSong[]) => void;
+  describe?: (meta: SongMeta) => void;
 };
+
+/** What the native player shows for a song (notification, lock screen). */
+const metaOf = (track: Track): SongMeta => ({
+  id: track.id,
+  title: track.title,
+  artist: track.artist,
+  album: track.album,
+  artwork: track.art || track.thumb,
+  duration: track.duration,
+});
+
+/** How many songs the native player gets ahead of time (Android): enough to play on for a while on its own. */
+const QUEUE_AHEAD = 3;
 let pendingSeek = 0;
 let token = 0;
 let recordedToken = -1;
@@ -222,6 +236,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     media.volume = s.volume;
     media.muted = s.muted;
     const start = (src: string) => {
+      (media as QueueingAudio).describe?.(metaOf(track));
       media.src = src;
       if (autoplay) play(media);
     };
@@ -290,11 +305,24 @@ export const usePlayer = create<PlayerState>((set, get) => {
     setProgress({ position: 0 });
   }
 
+  /** Songs that failed one after another, without one playing in between. */
+  let failedInRow = 0;
+  /** After this many in a row, the problem is rarely the songs (the connection, YouTube): stop skipping. */
+  const MAX_FAILED_IN_ROW = 3;
+
   /** Shows why a track can't play, then moves on (unless every track would fail the same way). */
   function report(message: string, code?: ErrorCode) {
     const mine = token;
     set({ status: "error", statusText: { error: message } });
     const track = get().queue[get().index];
+    failedInRow++;
+    // Offline, or several in a row: skipping on would only mark the whole queue as unplayable. Stop and say so;
+    // play tries this song again.
+    if (!navigator.onLine || failedInRow >= MAX_FAILED_IN_ROW) {
+      failedInRow = 0;
+      toast(navigator.onLine ? getT().player.manyFailed : getT().player.offline, "error");
+      return;
+    }
     // Tool problems hit every track: offer the fix instead of skipping through the whole queue.
     const toolProblem = code === "tool_missing" || code === "maybe_outdated";
     const t = getT();
@@ -345,6 +373,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     });
     media.addEventListener("playing", () => {
       if (!isActive()) return;
+      failedInRow = 0;
       set({ status: "playing", statusText: null });
       onStarted();
       syncPlaybackState();
@@ -372,13 +401,17 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (Math.abs(end - progress().buffered) >= 1) setProgress({ buffered: end });
     });
     media.addEventListener("seeked", () => isActive() && syncPositionState());
-    // Android: the native player finished a song and started the queued one without waiting for us.
+    // Android: the native player moved on without waiting for us: at the end of a song, or by a lock-screen
+    // button ("next" to a queued song, "previous" back to the one before). With the screen off these may arrive
+    // several at once when the app wakes up; each one moves one step.
     media.addEventListener("advanced", (e) => {
       if (!isActive()) return;
       const id = (e as CustomEvent<string>).detail;
       queuedNext = null;
       const s = get();
-      const i = nextIndex(s);
+      const ahead = upcomingIndices(s, QUEUE_AHEAD);
+      const back = s.index > 0 && s.queue[s.index - 1]?.id === id ? s.index - 1 : -1;
+      const i = ahead.find((k) => s.queue[k]?.id === id) ?? (back >= 0 ? back : ahead[0] ?? -1);
       const track = i >= 0 ? s.queue[i] : undefined;
       if (!track || track.id !== id) {
         // The queue changed after that song was handed over: play what comes next now.
@@ -631,35 +664,51 @@ function nextIndex(s: PlayerState): number {
   return -1;
 }
 
+/** The queue positions that play after the current one, in order (at most `count`; repeat-one is the same song). */
+function upcomingIndices(s: PlayerState, count: number): number[] {
+  const out: number[] = [];
+  let at = s;
+  for (let k = 0; k < count; k++) {
+    const i = nextIndex(at);
+    if (i < 0) break;
+    out.push(i);
+    if (s.repeat === "one" || i === s.index) break; // the same song again: nothing further to queue
+    at = { ...at, index: i };
+  }
+  return out;
+}
+
 /**
- * Hands the next song to the native player ahead of time (Android), so it starts right when the current one ends,
- * gaplessly, even while Android keeps the app's JavaScript asleep with the screen off. Called when a song starts and
- * whenever the queue, the position in it or the repeat mode changes.
+ * Hands the next few songs to the native player ahead of time (Android), with what the notification shows for them,
+ * so they start right when the previous one ends (gaplessly) and the lock screen's buttons can move between them,
+ * even while Android keeps the app's JavaScript asleep with the screen off. Called when a song starts and whenever
+ * the queue, the position in it or the repeat mode changes.
  */
 async function syncNext() {
   const media = audio as QueueingAudio;
-  if (!media.canQueueNext || !media.preloadNext || !loaded || loaded.kind !== "audio") return;
+  if (!media.canQueueNext || !media.preloadQueue || !loaded || loaded.kind !== "audio") return;
   const s = usePlayer.getState();
-  // Only once the current song is in the player: a "next" sent before its "load" would be wiped by it.
+  // Only once the current song is in the player: songs queued before its "load" would be wiped by it.
   if (s.status !== "playing" && s.status !== "paused") return;
-  const i = nextIndex(s);
-  const track = i >= 0 ? s.queue[i] : undefined;
-  const want = track?.id ?? null;
+  const tracks = upcomingIndices(s, QUEUE_AHEAD).map((i) => s.queue[i]!);
+  const want = tracks.map((t) => t.id).join(",");
   if (want === queuedNext) return;
   queuedNext = want;
-  if (!track) {
-    media.preloadNext(null);
-    return;
-  }
   const mine = token;
-  try {
-    const source = streamSource(track.id, "audio", s.quality);
-    const url = typeof source === "string" ? source : await source;
-    if (mine !== token || queuedNext !== track.id) return;
-    media.preloadNext({ id: track.id, url });
-  } catch {
-    if (queuedNext === track.id) queuedNext = null; // try again on the next change
+  const songs: QueuedSong[] = [];
+  for (const track of tracks) {
+    try {
+      const source = streamSource(track.id, "audio", s.quality);
+      const url = typeof source === "string" ? source : await source;
+      songs.push({ ...metaOf(track), url });
+    } catch {
+      break; // this one can't be resolved now: the app handles it when it gets there
+    }
+    if (mine !== token || queuedNext !== want) return;
   }
+  if (mine !== token || queuedNext !== want) return;
+  media.preloadQueue(songs);
+  if (songs.length < tracks.length) queuedNext = null; // try the rest again on the next change
 }
 
 usePlayer.subscribe((s, prev) => {

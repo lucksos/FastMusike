@@ -18,6 +18,21 @@ interface Bridge {
   postMessage(message: unknown): void;
 }
 
+/** What the notification and the lock screen show for a song. */
+export interface SongMeta {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  artwork?: string;
+  duration?: number;
+}
+
+/** A song queued in the native player (Android). */
+export interface QueuedSong extends SongMeta {
+  url: string;
+}
+
 interface NativePayload {
   id?: string;
   position?: number;
@@ -52,9 +67,16 @@ class NativeAudio extends EventTarget {
   /** Set while a seek is in flight: the native player keeps reporting the old position until it lands. */
   private _seekTarget: number | null = null;
 
-  /** The song queued to follow (Android): its stream address, to become `src` when the player moves on. */
-  private _next: { id: string; url: string } | null = null;
-  /** Whether this player can queue the next song itself (`preloadNext`). */
+  /**
+   * Android: the songs handed to the native player ahead of time, and the one before the current one (it keeps it
+   * for "previous"). Their addresses become `src` when the native player moves to them by itself.
+   */
+  private _upcoming: QueuedSong[] = [];
+  private _previous: QueuedSong | null = null;
+  private _current: QueuedSong | null = null;
+  /** What the next `src` is (title, artist, cover), for the notification when the native player moves on its own. */
+  private _meta: SongMeta | null = null;
+  /** Whether this player can queue the next songs itself (`preloadQueue`). */
   readonly canQueueNext: boolean;
 
   readyState = 0;
@@ -84,12 +106,22 @@ class NativeAudio extends EventTarget {
 
   set src(value: string) {
     this._src = value;
-    this._next = null; // a new song replaces whatever was queued natively
+    // A new song replaces whatever was queued natively.
+    this._upcoming = [];
+    this._previous = null;
+    this._current = this._meta && value ? { ...this._meta, url: value } : null;
+    const meta = this._meta;
+    this._meta = null;
     this._ended = false;
     this.error = null;
     this.readyState = 0;
     this._bufferedEnd = 0;
-    this.bridge.postMessage({ cmd: "load", url: value });
+    this.bridge.postMessage({ cmd: "load", url: value, id: meta?.id ?? "", meta: meta ?? undefined });
+  }
+
+  /** Describes the song the next `src` belongs to (Android: shown natively when the player gets back to it). */
+  describe(meta: SongMeta) {
+    this._meta = meta;
   }
 
   get currentTime() {
@@ -155,10 +187,12 @@ class NativeAudio extends EventTarget {
     if (this._src) this.bridge.postMessage({ cmd: "load", url: this._src });
   }
 
-  /** Queues the song that follows (or forgets it, with null); the native player starts it on its own. */
-  preloadNext(next: { id: string; url: string } | null) {
-    this._next = next;
-    this.bridge.postMessage({ cmd: "next", url: next?.url ?? "", id: next?.id ?? "" });
+  /** Queues the songs that follow, in order (or forgets them, with []); the native player moves on by itself. */
+  preloadQueue(songs: QueuedSong[]) {
+    this._upcoming = songs;
+    // "after": the song these follow. If the native player has moved on meanwhile (and its news is still on the
+    // way), it ignores this list; the app sends a fresh one once it catches up.
+    this.bridge.postMessage({ cmd: "queue", items: songs, after: this._current?.id ?? "" });
   }
 
   play() {
@@ -216,10 +250,20 @@ class NativeAudio extends EventTarget {
         this.dispatchEvent(new Event("playing"));
         break;
       case "advanced": {
-        // The native player moved on to the queued song by itself.
-        const next = this._next;
-        this._next = null;
-        if (next && next.id === data.id) this._src = next.url;
+        // The native player moved on by itself: to a queued song (end of a song, or "next" on the lock screen) or
+        // back to the one before (lock screen "previous").
+        const at = this._upcoming.findIndex((s) => s.id === data.id);
+        if (at >= 0) {
+          this._previous = this._current;
+          this._current = this._upcoming[at]!;
+          this._upcoming = this._upcoming.slice(at + 1);
+          this._src = this._current.url;
+        } else if (this._previous && this._previous.id === data.id) {
+          if (this._current) this._upcoming = [this._current, ...this._upcoming];
+          this._current = this._previous;
+          this._previous = null;
+          this._src = this._current.url;
+        }
         this._position = 0;
         this._bufferedEnd = 0;
         this._ended = false;
@@ -230,7 +274,8 @@ class NativeAudio extends EventTarget {
         break;
       }
       case "paused":
-        // Paused by the system (a call, another app taking the audio, headphones unplugged).
+        // Paused natively: a lock-screen button, a call, another app taking the audio, headphones unplugged (or the
+        // app itself, which already knows).
         if (this._paused) break;
         this._paused = true;
         this.dispatchEvent(new Event("pause"));
