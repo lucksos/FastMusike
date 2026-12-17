@@ -50,7 +50,7 @@ public class MusikeFiles: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func volumes(_ call: CAPPluginCall) {
-        let values = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+        let values = try? Self.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
         call.resolve([
             "volumes": [[
                 "index": 0,
