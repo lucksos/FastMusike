@@ -177,7 +177,8 @@ jobs:
           gh release upload ci-log "$RUNNER_TEMP/build-log-windows.txt" --clobber
 
   ios:
-    runs-on: macos-15
+    # Intel Macs: GitHub's Apple-silicon ones are often too busy to pick up the job ("not acquired by Runner").
+    runs-on: macos-15-intel
     env:
       LOG: ${{ github.workspace }}/../build-ios.log
       GH_TOKEN: ${{ github.token }}
