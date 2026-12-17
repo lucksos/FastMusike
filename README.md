@@ -17,8 +17,56 @@
 >
 > - **Windows**: o mesmo app, com atualização automática, Drive, sincronização com os celulares e Identificar
 >   música (Ctrl+Alt+I). Veja [FastMusike no Windows](#fastmusike-no-windows).
+> - **iPhone**: o mesmo app, com fila e tela de bloqueio nativas, Drive e sincronização, Identificar música e músicas
+>   offline. Veja [FastMusike no iPhone](#fastmusike-no-iphone).
 >
 > Tudo o que mudou, versão por versão: **[CHANGELOG.md](CHANGELOG.md)**. O resto deste README é o do Musike original.
+
+## FastMusike no iPhone
+
+A Apple só deixa instalar apps pela App Store ou por lojas autorizadas, e as duas exigem conta de desenvolvedor paga.
+Por isso o `.ipa` do FastMusike vem **sem assinatura** e é instalado pelo PC com o **Sideloadly**, que o assina com o
+seu Apple ID.
+
+- Com um **Apple ID gratuito**, o app funciona por **7 dias**. Depois é só instalar de novo pelo PC, do mesmo jeito.
+  Playlists, ajustes e músicas offline continuam. O Apple ID gratuito permite até 3 apps instalados assim.
+- Com uma **conta de desenvolvedor paga** (US$ 99/ano), o app dura 1 ano.
+- O app **não se atualiza sozinho** no iPhone. Ele avisa em Ajustes › Atualizações, e a atualização é a mesma
+  instalação pelo PC.
+
+### Instalar pela primeira vez (PC com Windows)
+
+1. No PC, instale o **iTunes** e o **iCloud** baixados do site da Apple, **não** da Microsoft Store. Se já tiver as
+   versões da Microsoft Store, desinstale antes. O Sideloadly precisa delas para falar com o iPhone.
+2. Baixe e instale o **Sideloadly** em [sideloadly.io](https://sideloadly.io).
+3. Baixe o `FastMusike-<versão>.ipa` da [Release mais recente](https://github.com/lucksos/FastMusike/releases/latest).
+4. Ligue o iPhone no PC pelo cabo, desbloqueie e toque em **Confiar** quando ele perguntar.
+5. Abra o Sideloadly. O iPhone aparece em "iDevice". Arraste o `.ipa` para a janela, digite seu **Apple ID** no
+   campo "Apple account" e clique em **Start**. Na primeira vez ele pede a senha do Apple ID e o código de dois
+   fatores. A senha vai só para a Apple.
+6. Quando terminar ("Done"), no iPhone:
+   - **Ajustes › Privacidade e Segurança › Modo de Desenvolvedor**: ative e deixe o iPhone reiniciar. Depois de
+     reiniciar, confirme em **Ativar**. A opção só aparece depois do primeiro app instalado assim.
+   - **Ajustes › Geral › VPN e Gerenciamento de Dispositivos**: toque no seu Apple ID e em **Confiar**.
+7. Abra o FastMusike. Na primeira vez, importe um backup (Ajustes › Backup) ou conecte o Google Drive.
+
+### Atualizar ou renovar os 7 dias
+
+Repita o passo 5 com o `.ipa` mais novo. O Sideloadly instala por cima e os dados continuam. Para não precisar do
+cabo, o Sideloadly também instala pelo Wi-Fi, com o iPhone e o PC na mesma rede, depois que o iTunes estiver
+configurado para "Sincronizar com este iPhone via Wi-Fi".
+
+### Google Drive no iPhone (uma vez só)
+
+O login do Google no iPhone usa um cliente OAuth do tipo **iOS**, diferente dos de Android e de computador:
+
+1. No [Google Cloud](https://console.cloud.google.com), no mesmo projeto, abra **Google Auth Platform › Clientes ›
+   Criar cliente**.
+2. Tipo de aplicativo: **iOS**. Nome: `FastMusike iPhone`. ID do pacote: `app.fastmusike.ios`. Clique em **Criar**.
+3. Copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). O cliente iOS não tem chave secreta.
+4. No GitHub, em **Settings › Secrets and variables › Actions › New repository secret**, crie
+   `GOOGLE_IOS_CLIENT_ID` com esse ID.
+5. A próxima compilação já sai com o Drive no iPhone.
 
 ## FastMusike no Windows
 
