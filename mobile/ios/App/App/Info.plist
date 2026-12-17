@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Musike</string>
+	<string>FastMusike</string>
+	<key>FastMusikeGoogleClientId</key>
+	<string>$(FASTMUSIKE_GOOGLE_CLIENT_ID)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>O FastMusike ouve alguns segundos para identificar a música que está tocando perto de você. Só uma assinatura do som é enviada ao Shazam, nunca o áudio.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

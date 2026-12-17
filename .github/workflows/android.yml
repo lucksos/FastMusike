@@ -1,8 +1,9 @@
-# FastMusike: builds the Android app and the Windows app on every push to main and publishes both in one GitHub
-# Release (tag fast-<version>, e.g. fast-1.5.1-fast.18): FastMusike-<version>.apk and
-# FastMusike-Setup-<version>.exe. Each app's updater (Settings > Updates) installs the newest one.
-# A failed Windows build doesn't hold back the Android release (and the Windows updater skips releases without
-# an installer).
+# FastMusike: builds the Android, Windows and iPhone apps on every push to main and publishes them in one GitHub
+# Release (tag fast-<version>, e.g. fast-1.5.1-fast.18): FastMusike-<version>.apk, FastMusike-Setup-<version>.exe
+# and FastMusike-<version>.ipa (unsigned: Sideloadly or AltStore sign it with the user's Apple ID when installing).
+# Android and Windows install their updates themselves (Settings > Updates); the iPhone app says when there is one.
+# A failed Windows or iPhone build doesn't hold back the Android release (and the Windows updater skips releases
+# without an installer).
 #
 # release.yml (all platforms, Musike's own v* tags) is left as it was upstream.
 #
@@ -11,6 +12,8 @@
 #   MUSIKE_KEYSTORE_BASE64, MUSIKE_KEYSTORE_PASSWORD, MUSIKE_KEY_ALIAS, MUSIKE_KEY_PASSWORD.
 # - Optional, the Google "Desktop app" OAuth client for Drive on Windows: GOOGLE_DESKTOP_CLIENT_ID,
 #   GOOGLE_DESKTOP_CLIENT_SECRET. Without them the Windows app simply doesn't offer Drive.
+# - Optional, the Google "iOS" OAuth client for Drive on the iPhone: GOOGLE_IOS_CLIENT_ID. Without it the iPhone
+#   app doesn't offer Drive.
 #
 # Pushes that only touch the ignored paths below (or empty commits) don't build; "Run workflow" on the Actions page
 # builds on demand.
@@ -25,7 +28,6 @@ on:
     paths-ignore:
       - "**.md"
       - "docs/**"
-      - "mobile/ios/**"
       - "Dockerfile"
       - "docker-compose.yml"
       - ".github/scripts/release_notes.py"
@@ -174,8 +176,53 @@ jobs:
             --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The logs are attached."
           gh release upload ci-log "$RUNNER_TEMP/build-log-windows.txt" --clobber
 
+  ios:
+    runs-on: macos-15
+    env:
+      LOG: ${{ github.workspace }}/../build-ios.log
+      GH_TOKEN: ${{ github.token }}
+      FAST_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: |
+          set -o pipefail
+          pnpm install --frozen-lockfile 2>&1 | tee -a "$LOG"
+
+      - name: Build the iPhone app (unsigned .ipa)
+        env:
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          set -o pipefail
+          pnpm --filter @musike/mobile ipa 2>&1 | tee -a "$LOG"
+          ls release/FastMusike-*.ipa | tee -a "$LOG"
+          echo "IPA=$(ls release/FastMusike-*.ipa | head -1)" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: ${{ env.IPA }}
+          retention-days: 3
+
+      - name: Keep the failure log
+        if: failure()
+        run: |
+          [ -f "$LOG" ] || echo "No log was written." > "$LOG"
+          grep -n -E "error:|\*\* ARCHIVE FAILED|BUILD FAILED" "$LOG" | head -80 > "$RUNNER_TEMP/build-log-ios.txt" || true
+          echo "-----" >> "$RUNNER_TEMP/build-log-ios.txt"
+          tail -n 300 "$LOG" >> "$RUNNER_TEMP/build-log-ios.txt"
+          gh release view ci-log >/dev/null 2>&1 || gh release create ci-log --prerelease --target "$GITHUB_SHA" \
+            --title "Last failed build (${GITHUB_SHA::7})" --notes "Build #${FAST_BUILD} failed. The logs are attached."
+          gh release upload ci-log "$RUNNER_TEMP/build-log-ios.txt" --clobber
+
   publish:
-    needs: [apk, windows]
+    needs: [apk, windows, ios]
     # The Android app is released even when the Windows build failed.
     if: ${{ always() && needs.apk.result == 'success' }}
     runs-on: ubuntu-latest
@@ -191,9 +238,11 @@ jobs:
       - name: Publish the release
         run: |
           files=("release/FastMusike-${VERSION}.apk")
-          [ -f "release/FastMusike-Setup-${VERSION}.exe" ] && files+=("release/FastMusike-Setup-${VERSION}.exe")
+          systems="Android"
+          [ -f "release/FastMusike-Setup-${VERSION}.exe" ] && files+=("release/FastMusike-Setup-${VERSION}.exe") && systems="$systems, Windows"
+          [ -f "release/FastMusike-${VERSION}.ipa" ] && files+=("release/FastMusike-${VERSION}.ipa") && systems="$systems, iPhone"
           {
-            echo "FastMusike ${VERSION} (Android$([ ${#files[@]} -gt 1 ] && echo " e Windows"))."
+            echo "FastMusike ${VERSION} (${systems})."
             echo
             echo "Commit: ${GITHUB_SHA::7}"
             echo
@@ -201,4 +250,6 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "fast-${VERSION}" "${files[@]}" \
             --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
-          if [ "${{ needs.windows.result }}" = "success" ]; then gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true; fi
+          if [ "${{ needs.windows.result }}" = "success" ] && [ "${{ needs.ios.result }}" = "success" ]; then
+            gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
+          fi

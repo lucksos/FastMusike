@@ -11,10 +11,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const { version: base } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 // One version for the whole app, as on Android: mobile/package.json (1.5.0 becomes build 10500).
-const [major, minor, patch] = version.split(".").map((n) => parseInt(n, 10) || 0);
-const build = String(major * 10000 + minor * 100 + patch);
+const [major, minor, patch] = base.split(".").map((n) => parseInt(n, 10) || 0);
+// FastMusike: the CI's build number (FAST_BUILD), like the APK: version "1.5.1-fast.23", build 105010023, the
+// same number the in-app update check compares (web/src/native/updater.ts).
+const fast = Number(process.env.FAST_BUILD) || 0;
+const version = fast ? `${base}-fast.${fast}` : base;
+const build = String(fast ? (major * 10000 + minor * 100 + patch) * 10000 + fast : major * 10000 + minor * 100 + patch);
+// The Google "iOS" OAuth client for Drive (GitHub secret GOOGLE_IOS_CLIENT_ID), or none: Drive is then not offered.
+const googleClient = (process.env.GOOGLE_IOS_CLIENT_ID ?? "").trim();
 const app = join(root, "ios", "App");
 const work = join(root, "ios", "build");
 const archive = join(work, "Musike.xcarchive");
@@ -27,7 +33,14 @@ const run = (cmd, args, cwd = app) => {
 
 // The web app with the backend running inside the app, then the copy Capacitor makes of it for the Xcode project
 // (from the folder with capacitor.config.ts).
-run("pnpm", ["--filter", "@musike/web", "build:native"], join(root, ".."));
+{
+  const r = spawnSync("pnpm", ["--filter", "@musike/web", "build:native"], {
+    cwd: join(root, ".."),
+    stdio: "inherit",
+    env: { ...process.env, VITE_FASTMUSIKE_IOS_DRIVE: googleClient ? "1" : "" },
+  });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+}
 run("pnpm", ["exec", "cap", "sync", "ios"], root);
 run("xcodebuild", [
   "-project", "App.xcodeproj",
@@ -39,8 +52,10 @@ run("xcodebuild", [
   "CODE_SIGNING_ALLOWED=NO",
   "CODE_SIGNING_REQUIRED=NO",
   "CODE_SIGN_IDENTITY=",
-  `MARKETING_VERSION=${version}`,
+  // iOS wants x.y.z here; the full "-fast.N" version is in the file name and the build number.
+  `MARKETING_VERSION=${base}`,
   `CURRENT_PROJECT_VERSION=${build}`,
+  `FASTMUSIKE_GOOGLE_CLIENT_ID=${googleClient}`,
 ]);
 
 // An .ipa is a zip with the app bundle inside Payload/.
@@ -51,9 +66,9 @@ if (!existsSync(bundle)) {
 }
 rmSync(staging, { recursive: true, force: true });
 mkdirSync(join(staging, "Payload"), { recursive: true });
-run("cp", ["-R", bundle, join(staging, "Payload", "Musike.app")]);
+run("cp", ["-R", bundle, join(staging, "Payload", "FastMusike.app")]);
 const suffix = process.env.MUSIKE_SERVER_URL ? "-server" : "";
-const target = join(root, "..", "release", `Musike-Setup-${version}-iOS${suffix}.ipa`);
+const target = join(root, "..", "release", `FastMusike-${version}${suffix}.ipa`);
 mkdirSync(dirname(target), { recursive: true });
 rmSync(target, { force: true });
 run("zip", ["-qry", target, "Payload"], staging);

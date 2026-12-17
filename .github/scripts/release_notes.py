@@ -29,7 +29,13 @@ for release in releases:
         continue
     title, body = sections[found.group(1)]
     version = tag.removeprefix("fast-")
-    systems = "Android e Windows" if any(name.endswith(".exe") for name in release.get("assets", [])) else "Android"
+    names = release.get("assets", [])
+    systems = ["Android"]
+    if any(name.endswith(".exe") for name in names):
+        systems.append("Windows")
+    if any(name.endswith(".ipa") for name in names):
+        systems.append("iPhone")
+    systems = ", ".join(systems[:-1]) + " e " + systems[-1] if len(systems) > 1 else systems[0]
     notes = (
         f"**FastMusike {version} ({systems}): {title}**\n\n{body}\n\n---\n"
         f"Commit: {release['target_commitish'][:7]} · Histórico completo: [CHANGELOG.md]({CHANGELOG_URL})\n"

@@ -22,6 +22,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.24 — primeira versão de iPhone
+
+- O FastMusike passou a ser compilado também para **iPhone**: `FastMusike-<versão>.ipa` em cada Release, ao lado do
+  APK e do instalador do Windows. É um app separado do Musike original (identificador `app.fastmusike.ios`, nome
+  FastMusike). O `.ipa` vem sem assinatura: o Sideloadly assina com o seu Apple ID na hora de instalar.
+- Esta primeira versão é o app de iPhone do Musike com as melhorias comuns (fluidez, "Salvar em" várias playlists,
+  busca dentro da playlist, importação de playlists). Os recursos que dependem de código próprio do iPhone vêm nas
+  próximas versões.
+- No Android e no Windows, nada muda.
+
 ## fast.23 — botões da tela de bloqueio e música que parava
 
 **Problemas resolvidos**
