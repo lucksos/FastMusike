@@ -47,6 +47,7 @@ export function UpdateSection() {
             <p className="mt-1.5 whitespace-pre-line">{info.notes}</p>
           </details>
         )}
+        {updater?.manualInstall && <p className="text-xs text-fg-2">{t.updates.manualBody}</p>}
         <div className="flex flex-wrap gap-2">
           {info && status !== "upToDate" ? (
             <button
@@ -55,7 +56,7 @@ export function UpdateSection() {
               onClick={() => void install()}
               className="h-9 rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-transform active:scale-95 disabled:opacity-60"
             >
-              {t.updates.install}
+              {updater?.manualInstall ? t.updates.openRelease : t.updates.install}
             </button>
           ) : null}
           {info && status === "error" && failure ? (

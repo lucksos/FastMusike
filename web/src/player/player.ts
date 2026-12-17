@@ -838,6 +838,7 @@ if (systemMedia) {
   systemMedia.onAction((action, position) => {
     if (action === "play" && p().status !== "playing") p().toggle();
     else if (action === "pause" && p().status === "playing") p().toggle();
+    else if (action === "toggle") p().toggle();
     else if (action === "next") p().next();
     else if (action === "previous") p().prev();
     else if (action === "seek" && position != null) p().seek(position);

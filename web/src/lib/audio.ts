@@ -302,6 +302,6 @@ export function createAudio(): HTMLAudioElement {
     audio.preload = "auto";
     return audio;
   }
-  // Only the Android player (ExoPlayer) queues the next song; the iOS one plays one song at a time.
-  return new NativeAudio(nativeBridge, nativeBridge === audioBridge) as unknown as HTMLAudioElement;
+  // Both native players (ExoPlayer on Android, AVPlayer on the iPhone) take the next songs ahead of time.
+  return new NativeAudio(nativeBridge, true) as unknown as HTMLAudioElement;
 }

@@ -60,6 +60,8 @@ export const useUpdate = create<UpdateState>((set, get) => ({
   install: async () => {
     const { info, status } = get();
     if (!updater || !info || status === "downloading" || status === "opening") return;
+    // iPhone: installed from the computer; this opens the release page with the .ipa.
+    if (updater.manualInstall) return get().openInBrowser();
     set({ status: "downloading", progress: 0, failure: "" });
     try {
       const path = await updater.download(info, (progress) => set({ progress }));

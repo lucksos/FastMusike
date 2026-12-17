@@ -165,6 +165,11 @@ export interface UpdateInfo {
 
 /** Updates the installed app from GitHub Releases (FastMusike on Android only). */
 export interface Updater {
+  /**
+   * The app can't install its own updates (iPhone: Apple allows that only through stores): "install" opens the
+   * release page instead, and the settings explain how to install from the computer.
+   */
+  manualInstall?: boolean;
   installed(): Promise<{ version: string; code: number }>;
   /** The newest release if it is newer than what is installed, otherwise null. */
   check(): Promise<UpdateInfo | null>;

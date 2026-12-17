@@ -22,15 +22,31 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.24 — primeira versão de iPhone
+## fast.25 — FastMusike para iPhone
 
-- O FastMusike passou a ser compilado também para **iPhone**: `FastMusike-<versão>.ipa` em cada Release, ao lado do
-  APK e do instalador do Windows. É um app separado do Musike original (identificador `app.fastmusike.ios`, nome
-  FastMusike). O `.ipa` vem sem assinatura: o Sideloadly assina com o seu Apple ID na hora de instalar.
-- Esta primeira versão é o app de iPhone do Musike com as melhorias comuns (fluidez, "Salvar em" várias playlists,
-  busca dentro da playlist, importação de playlists). Os recursos que dependem de código próprio do iPhone vêm nas
-  próximas versões.
-- No Android e no Windows, nada muda.
+**Novidades**
+- **App de iPhone** em cada Release: `FastMusike-<versão>.ipa`, ao lado do APK e do instalador do Windows. É um app
+  separado do Musike original (identificador `app.fastmusike.ios`, nome FastMusike). Vem sem assinatura: o
+  Sideloadly assina com o seu Apple ID na hora de instalar (com Apple ID gratuito, reinstale a cada 7 dias).
+- Já vem com o que é comum: fluidez, "Salvar em" várias playlists, busca dentro da playlist, importação de
+  playlists, sincronização e "continuar de onde parou" com os outros aparelhos.
+- **Fila e botões da tela de bloqueio no nativo**, como no Android desde a fast.23: o player recebe as próximas 3
+  músicas e segue sozinho com a tela apagada (o iPhone adormece o app); tocar, pausar, avançar, voltar e arrastar a
+  barra na tela de bloqueio e na Central de Controle respondem na hora.
+- **Identificar música** pelo microfone do iPhone, com o botão na Busca. A assinatura do som é calculada no próprio
+  iPhone; só ela vai ao Shazam. (No iPhone não dá para ter um bloco como o dos Ajustes rápidos do Android.)
+- **Google Drive**: backup, sincronização e "continuar de onde parou". O login abre a página do Google numa janela
+  segura. Precisa de um cliente OAuth do tipo **iOS** no Google Cloud (passo a passo no README).
+- **Músicas offline** no armazenamento do iPhone, fora do backup do iCloud. Sobrevivem às reinstalações pelo
+  Sideloadly.
+- **Outro envio quando o YouTube bloqueia**, como no Android e no PC.
+- **Aviso de versão nova** em Ajustes › Atualizações: no iPhone o app não pode se instalar sozinho (regra da Apple),
+  então o botão abre a página da versão nova para baixar o `.ipa` no PC.
+
+## fast.24 — preparação do iPhone
+
+- Primeira tentativa de compilar o app de iPhone; o GitHub não tinha um Mac livre e essa parte ficou de fora. No
+  Android e no Windows, igual à fast.23.
 
 ## fast.23 — botões da tela de bloqueio e música que parava
 

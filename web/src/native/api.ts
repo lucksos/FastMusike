@@ -10,6 +10,7 @@ import "./android";
 import { media } from "./media";
 import { androidAudioBridge, audioEngine, setAudioEngine } from "./audio";
 import { androidDrive } from "./drive";
+import { androidIdentify, iosIdentify } from "./identify";
 import { Files, offlineUrl } from "./files";
 import { localPath, makeOffline } from "./offline";
 import { nativeStorage } from "./storage";
@@ -30,6 +31,9 @@ export * from "../lib/apiTypes";
 library.useLibraryStorage(nativeStorage);
 
 const android = Capacitor.getPlatform() === "android";
+const ios = Capacitor.getPlatform() === "ios";
+/** The iPhone build carries a Google "iOS" OAuth client (GitHub secret GOOGLE_IOS_CLIENT_ID): Drive is offered then. */
+const iosDrive = ios && import.meta.env.VITE_FASTMUSIKE_IOS_DRIVE === "1";
 
 const fail = (status: number, key: MsgKey) => new ApiError(status, tr(getLang(), msg(key)));
 
@@ -154,20 +158,22 @@ export const systemMedia = media;
 
 export { updater } from "./updater";
 
-/** Offline songs and the Drive backup: FastMusike on Android. */
-export const offline = android
-  ? makeOffline(
+/** Offline songs and the Drive backup: FastMusike on Android and iPhone (MusikeFiles / MusikeGoogle, Java or Swift). */
+export const offline =
+  android || ios
+    ? makeOffline(
       async (id) => (await yt()).resolveAudio(id),
       (url) => void yt().then((y) => y.forgetUrl(url)),
     )
   : null;
-export const drive = android ? androidDrive : null;
+export const drive = android || iosDrive ? androidDrive : null;
 
 /** MusikeDevicePlugin.java, for this phone's name. */
 const DeviceInfo = registerPlugin<{ info(): Promise<{ model?: string }> }>("MusikeDevice");
 
-export const syncBridge: SyncBridge | null = android
-  ? {
+export const syncBridge: SyncBridge | null =
+  android || iosDrive
+    ? {
       read: async () => {
         const lib = await library.getLibrary();
         return { favorites: lib.favorites, playlists: lib.playlists };
@@ -176,12 +182,12 @@ export const syncBridge: SyncBridge | null = android
         const lib = await library.getLibrary();
         await library.importLibrary({ favorites, playlists, history: lib.history }, "replace");
       },
-      deviceName: async () => (await DeviceInfo.info().catch(() => ({ model: "" }))).model || "Android",
+      deviceName: async () => (await DeviceInfo.info().catch(() => ({ model: "" }))).model || (ios ? "iPhone" : "Android"),
     }
-  : null;
+    : null;
 
 export const audioBridge = androidAudioBridge();
-export { identify } from "./identify";
+export const identify = ios ? iosIdentify() : androidIdentify;
 export const audioEngineSetting = android ? { current: audioEngine(), set: setAudioEngine } : null;
 
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

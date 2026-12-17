@@ -103,6 +103,11 @@ async function resolve(id: string): Promise<DirectAudio> {
   }
 }
 
+/** One upload's audio: the iPhone's native resolver first (the in-app clients get bot-checked there), then ours. */
+async function resolveOne(id: string): Promise<DirectAudio> {
+  return (await resolveOnIos(id)) ?? directAudio(id, clients, getLang());
+}
+
 // ── Another upload of the same song ─────────────────────────────────────────────────────────────────────────────
 
 const ALT_KEY = "musike:alt-streams";
@@ -135,7 +140,7 @@ async function alternate(id: string): Promise<DirectAudio | null> {
   const known = alternates[id];
   if (known) {
     try {
-      const r = await directAudio(known, clients, getLang());
+      const r = await resolveOne(known);
       cache.set(id, r);
       return r;
     } catch {
@@ -154,7 +159,7 @@ async function alternate(id: string): Promise<DirectAudio | null> {
     // Each one has to fit on its own, not only the best: never swap in a different song.
     if (rankFor([candidate], want).doubtful) continue;
     try {
-      const r = await directAudio(candidate.id, clients, getLang());
+      const r = await resolveOne(candidate.id);
       cache.set(id, r);
       rememberAlternate(id, candidate.id);
       return r;

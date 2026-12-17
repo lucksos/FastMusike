@@ -642,6 +642,9 @@ export const pt: Messages = {
     certificate:
       "O Android deste aparelho não reconheceu o certificado de segurança do GitHub. Baixe pelo navegador e abra o arquivo baixado para instalar.",
     browser: "Baixar pelo navegador",
+    openRelease: "Abrir a página da versão nova",
+    manualBody:
+      "No iPhone, o app avisa quando sai versão nova, mas a Apple não deixa ele se instalar sozinho. Para atualizar, baixe o .ipa da versão nova no PC e instale com o Sideloadly, do mesmo jeito da primeira vez: suas playlists e ajustes continuam.",
     noBrowser: "Nenhum navegador encontrado para abrir o download.",
     toast: (version) => `FastMusike ${version} disponível`,
     whatsNew: "Novidades",

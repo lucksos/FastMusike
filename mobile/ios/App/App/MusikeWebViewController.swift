@@ -19,6 +19,14 @@ final class MusikeWebViewController: CAPBridgeViewController {
         playback.attach(webView)
         youtube.attach(webView)
         audio.attach(webView)
+        // FastMusike: the lock screen's buttons go to the native player first, and it updates the lock screen.
+        playback.transport = audio
+        audio.playback = playback
+        // Native plugins (FastMusike): offline files, Google sign-in for Drive, the phone's name, opening links.
+        bridge?.registerPluginInstance(MusikeFiles())
+        bridge?.registerPluginInstance(MusikeGoogle())
+        bridge?.registerPluginInstance(MusikeDevice())
+        bridge?.registerPluginInstance(MusikeUpdater())
         // Swipe from the left edge goes back, like the Android back button: dialogs close, then pages.
         webView?.allowsBackForwardNavigationGestures = true
     }

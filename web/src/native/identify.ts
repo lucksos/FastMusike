@@ -1,4 +1,6 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
+import { recognize, type Post } from "../../../server/src/shazam";
+import { makeMicIdentify } from "../lib/micIdentify";
 import type {
   IdentifiedSong,
   IdentifyBackend,
@@ -29,7 +31,7 @@ const valid = (m: unknown): m is IdentifiedSong => {
   return !!v && typeof v.title === "string" && typeof v.artist === "string";
 };
 
-const androidIdentify: IdentifyBackend = {
+const nativeIdentify: IdentifyBackend = {
   start: () => Plugin.start(),
   cancel: () => Plugin.cancel(),
   async pending() {
@@ -51,5 +53,17 @@ const androidIdentify: IdentifyBackend = {
   },
 };
 
-export const identify =
-  Capacitor.getPlatform() === "android" ? androidIdentify : null;
+/** Android: the native recognizer (IdentifyService.java), with its Quick Settings tile. */
+export const androidIdentify = Capacitor.getPlatform() === "android" ? nativeIdentify : null;
+
+/**
+ * iPhone: the microphone inside the app, the Shazam signature computed here (server/src/shazam.ts) and Shazam asked
+ * through the native HTTP client (its server doesn't allow requests from a web page).
+ */
+export function iosIdentify(): IdentifyBackend {
+  const post: Post = async (url, headers, body) => {
+    const res = await CapacitorHttp.post({ url, headers, data: JSON.parse(body) as unknown, responseType: "json" });
+    return { status: res.status, json: res.data as unknown };
+  };
+  return makeMicIdentify((pcm) => recognize(pcm, post));
+}

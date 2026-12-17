@@ -4,10 +4,10 @@
  * port (mobile/android/.../shazam). SongRec: Copyright (C) the SongRec authors, GPL-3.0-or-later; this file is
  * distributed under the same license (see NOTICE.md at the repository root).
  *
- * Used by FastMusike on Windows: the app records the microphone at 16 kHz and posts the samples here
- * (POST /api/identify). Only the signature (spectral peaks) leaves the computer, never the audio.
+ * Used by FastMusike on Windows (the app records the microphone and posts the samples to POST /api/identify) and
+ * on the iPhone (inside the app, asking Shazam through the native HTTP client). Only the signature (spectral peaks)
+ * leaves the device, never the audio. No Node-only APIs: it runs in Node and in the app's web view alike.
  */
-import { randomUUID } from "node:crypto";
 
 export const SAMPLE_RATE = 16000;
 
@@ -127,7 +127,13 @@ export function signatureUri(samples: Int16Array): string {
       bands[band]!.push({ pass: spreadDone - 46, magnitude: Math.trunc(Math.max(0, Math.min(65535, magnitude))), bin: corrected });
     }
   }
-  return `data:audio/vnd.shazam.sig;base64,${encode(bands, samples.length).toString("base64")}`;
+  return `data:audio/vnd.shazam.sig;base64,${base64(encode(bands, samples.length))}`;
+}
+
+function base64(bytes: Uint8Array): string {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
 }
 
 const crcTable = new Uint32Array(256).map((_, n) => {
@@ -135,14 +141,14 @@ const crcTable = new Uint32Array(256).map((_, n) => {
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   return c >>> 0;
 });
-function crc32(buf: Buffer): number {
+function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
   for (const byte of buf) c = crcTable[(c ^ byte) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function encode(bands: Peak[][], numberSamples: number): Buffer {
-  const parts: Buffer[] = [];
+function encode(bands: Peak[][], numberSamples: number): Uint8Array {
+  const parts: number[][] = [];
   bands.forEach((peaks, band) => {
     if (!peaks.length) return;
     const bytes: number[] = [];
@@ -160,15 +166,17 @@ function encode(bands: Peak[][], numberSamples: number): Buffer {
       short(p.bin);
       pass = p.pass;
     }
-    const head = Buffer.alloc(8);
-    head.writeInt32LE(0x60030040 + band, 0);
-    head.writeInt32LE(bytes.length, 4);
-    parts.push(head, Buffer.from(bytes), Buffer.alloc((4 - (bytes.length % 4)) % 4));
+    const head: number[] = [];
+    const tag = 0x60030040 + band;
+    head.push(tag & 0xff, (tag >>> 8) & 0xff, (tag >>> 16) & 0xff, (tag >>> 24) & 0xff);
+    head.push(bytes.length & 0xff, (bytes.length >>> 8) & 0xff, (bytes.length >>> 16) & 0xff, (bytes.length >>> 24) & 0xff);
+    parts.push(head, bytes, new Array((4 - (bytes.length % 4)) % 4).fill(0));
   });
-  const peaksPart = Buffer.concat(parts);
-  const total = 48 + 8 + peaksPart.length;
-  const out = Buffer.alloc(total);
-  const w = (v: number, at: number) => out.writeUInt32LE(v >>> 0, at);
+  const peaksLength = parts.reduce((n, p) => n + p.length, 0);
+  const total = 48 + 8 + peaksLength;
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  const w = (v: number, at: number) => view.setUint32(at, v >>> 0, true);
   w(0xcafe2580, 0);
   w(total - 48, 8);
   w(0x94119c00, 12);
@@ -177,7 +185,11 @@ function encode(bands: Peak[][], numberSamples: number): Buffer {
   w((15 << 19) + 0x40000, 44);
   w(0x40000000, 48);
   w(total - 48, 52);
-  peaksPart.copy(out, 56);
+  let at = 56;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
   w(crc32(out.subarray(8)), 4);
   return out;
 }
@@ -207,7 +219,15 @@ const USER_AGENTS = [
  * uses, not a public API: it may change without notice, and too many requests get rate-limited.
  * Null when Shazam knows no match.
  */
-export async function recognize(samples: Int16Array): Promise<ShazamMatch | null> {
+/** Sends a request: plain fetch in Node; the app's native HTTP on the iPhone (Shazam's server doesn't allow CORS). */
+export type Post = (url: string, headers: Record<string, string>, body: string) => Promise<{ status: number; json: unknown }>;
+
+const fetchPost: Post = async (url, headers, body) => {
+  const res = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(15_000) });
+  return { status: res.status, json: res.ok ? await res.json() : null };
+};
+
+export async function recognize(samples: Int16Array, post: Post = fetchPost): Promise<ShazamMatch | null> {
   const now = Date.now();
   const body = JSON.stringify({
     geolocation: { altitude: 300, latitude: 45, longitude: 2 },
@@ -216,21 +236,20 @@ export async function recognize(samples: Int16Array): Promise<ShazamMatch | null
     timezone: "America/Sao_Paulo",
   });
   const url =
-    `https://amp.shazam.com/discovery/v5/en/US/android/-/tag/${randomUUID().toUpperCase()}/${randomUUID()}` +
+    `https://amp.shazam.com/discovery/v5/en/US/android/-/tag/${crypto.randomUUID().toUpperCase()}/${crypto.randomUUID()}` +
     "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
+  const res = await post(
+    url,
+    {
       "Content-Type": "application/json",
       "Content-Language": "en_US",
       "User-Agent": USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)]!,
     },
     body,
-    signal: AbortSignal.timeout(15_000),
-  });
+  );
   if (res.status === 429) throw new RateLimited("Rate limited");
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const root = (await res.json()) as {
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
+  const root = (typeof res.json === "string" ? JSON.parse(res.json) : res.json) as {
     track?: {
       title?: string;
       subtitle?: string;

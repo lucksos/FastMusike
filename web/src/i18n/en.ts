@@ -648,6 +648,9 @@ export const en = {
     certificate:
       "This phone's Android didn't recognize GitHub's security certificate. Download it in the browser and open the downloaded file to install.",
     browser: "Download in browser",
+    openRelease: "Open the new version's page",
+    manualBody:
+      "On iPhone, the app tells you when there's a new version, but Apple doesn't let it install itself. To update, download the new version's .ipa on your computer and install it with Sideloadly, the same way as the first time: your playlists and settings stay.",
     noBrowser: "No browser found to open the download.",
     toast: (version: string) => `FastMusike ${version} is available`,
     whatsNew: "What's new",

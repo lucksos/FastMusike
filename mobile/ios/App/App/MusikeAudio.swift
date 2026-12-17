@@ -8,8 +8,41 @@ import WebKit
 /// just pauses, with no error, about fifteen seconds in. AVPlayer uses the app's own network stack instead, which
 /// reads the same URL from beginning to end. The web app drives it through the `musikeAudio` handler and gets
 /// `window.__musikeAudioEvent(...)` back, so the player code doesn't have to know the difference.
+///
+/// FastMusike: with the screen off, iOS suspends the web view's JavaScript. So, as on Android
+/// (MusikeAudioPlugin.java), this side doesn't depend on it to keep the music going:
+/// - the app hands over the next few songs ahead of time, with their title, artist and cover (`queue`); the player
+///   moves through them by itself and keeps the song before the current one for "previous";
+/// - the lock screen, Control Center and headphone buttons are answered here first (`handle`, called by
+///   MusikePlayback); the app learns about them from the usual events (`playing`, `paused`, `seeked`, `advanced`)
+///   whenever its JavaScript runs again. Only what needs the app (the end of the queue, radio, repeat) goes to it;
+/// - the lock screen shows the new song as soon as the player moves on.
 final class MusikeAudio: NSObject, WKScriptMessageHandler {
+    /// A song the player knows: its stream and what the lock screen shows for it.
+    struct Song {
+        let id: String
+        let url: String
+        let title: String
+        let artist: String
+        let album: String
+        let artwork: String
+        let duration: Double
+
+        init(url: String, fields: [String: Any]?) {
+            let f = fields ?? [:]
+            self.url = url
+            id = f["id"] as? String ?? ""
+            title = f["title"] as? String ?? ""
+            artist = f["artist"] as? String ?? ""
+            album = f["album"] as? String ?? ""
+            artwork = f["artwork"] as? String ?? ""
+            duration = (f["duration"] as? NSNumber)?.doubleValue ?? 0
+        }
+    }
+
     private weak var webView: WKWebView?
+    /// The lock screen: told about new songs and play/pause natively.
+    weak var playback: MusikePlayback?
     /// Durations as YouTube reported them, by stream URL. AVPlayer often guesses twice the real length for these
     /// audio-only streams, which would show a seven-minute song as fourteen.
     private static var knownDurations: [String: Double] = [:]
@@ -21,6 +54,12 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
     private var ticker: Any?
     private var statusObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var volume: Float = 1
+    private var muted = false
+
+    private var current: Song?
+    private var upcoming: [Song] = []
+    private var previous: Song?
 
     func attach(_ webView: WKWebView?) {
         self.webView = webView
@@ -42,43 +81,150 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
 
         switch command {
         case "load":
-            load(body["url"] as? String ?? "", startAt: body["startAt"] as? Double ?? 0)
+            let url = body["url"] as? String ?? ""
+            var fields = body["meta"] as? [String: Any] ?? [:]
+            if fields["id"] == nil { fields["id"] = body["id"] as? String ?? "" }
+            current = url.isEmpty ? nil : Song(url: url, fields: fields)
+            upcoming = []
+            previous = nil
+            load(url, startAt: body["startAt"] as? Double ?? 0)
+        case "queue":
+            setQueue(body["items"] as? [[String: Any]] ?? [], after: body["after"] as? String ?? "")
+        case "next":
+            // Older form: one song.
+            let url = body["url"] as? String ?? ""
+            setQueue(url.isEmpty ? [] : [["url": url, "id": body["id"] as? String ?? ""]], after: "")
         case "play":
             play()
         case "pause":
             player?.pause()
+            showState()
         case "seek":
             seek(body["to"] as? Double ?? 0)
         case "volume":
-            player?.volume = Float(body["value"] as? Double ?? 1)
+            volume = Float(body["value"] as? Double ?? 1)
+            player?.volume = volume
         case "muted":
-            player?.isMuted = body["value"] as? Bool ?? false
+            muted = body["value"] as? Bool ?? false
+            player?.isMuted = muted
         default:
             break
         }
     }
 
+    /// The songs after the current one, in order. Meant to follow another song: the player moved on since (and its
+    /// news is still on the way to the app), so this list is stale; the app sends a fresh one when it catches up.
+    private func setQueue(_ items: [[String: Any]], after: String) {
+        if !after.isEmpty, let current, current.id != after { return }
+        upcoming = items.compactMap { fields in
+            guard let url = fields["url"] as? String, !url.isEmpty else { return nil }
+            return Song(url: url, fields: fields)
+        }
+    }
+
+    // MARK: - The lock screen's buttons, answered here
+
+    /// True when the player did it on its own; false passes the button on to the app.
+    func handle(_ action: String, position: Double?) -> Bool {
+        guard let player, current != nil else { return false }
+        let playing = player.rate != 0
+        switch action {
+        case "play":
+            // At the very end of the queue, what plays next (repeat, radio) is the app's call.
+            if ended && upcoming.isEmpty { return false }
+            play()
+            return true
+        case "pause":
+            player.pause()
+            emit("paused")
+            showState()
+            return true
+        case "toggle":
+            if playing {
+                player.pause()
+                emit("paused")
+                showState()
+                return true
+            }
+            if ended && upcoming.isEmpty { return false }
+            play()
+            return true
+        case "seek":
+            guard let position else { return false }
+            seek(position)
+            return true
+        case "next":
+            // Repeat one queues the same song again: "next" there means the next song in the list, the app's call.
+            guard let next = upcoming.first, next.id != current?.id else { return false }
+            advance()
+            return true
+        case "previous":
+            if CMTimeGetSeconds(player.currentTime()) > 3 {
+                seek(0)
+                return true
+            }
+            guard let back = previous, let now = current else { return false }
+            upcoming.insert(now, at: 0)
+            previous = nil
+            moveTo(back)
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// On to the next queued song: at the end of one, or by the lock screen's "next".
+    private func advance() {
+        guard let next = upcoming.first else { return }
+        upcoming.removeFirst()
+        previous = current
+        moveTo(next)
+    }
+
+    private func moveTo(_ song: Song) {
+        current = song
+        load(song.url, startAt: 0)
+        play()
+        playback?.showTrack(song)
+        emit("advanced", ["id": song.id])
+    }
+
     // MARK: - Playback
+
+    /// What AVPlayer should open: the stream, or the file of a song kept offline (addressed by the app as a web view
+    /// URL, see web/src/native/files.ts).
+    private func resolve(_ link: String) -> URL? {
+        let marker = "/_fastmusike_offline_/"
+        if let range = link.range(of: marker) {
+            let encoded = String(link[range.upperBound...])
+            guard let path = encoded.removingPercentEncoding else { return nil }
+            return MusikeFiles.locate(path)
+        }
+        return URL(string: link)
+    }
 
     private func load(_ link: String, startAt: Double) {
         tearDown()
-        guard let url = URL(string: link), !link.isEmpty else {
-            emit("error", ["message": "No stream"])
+        guard !link.isEmpty, let url = resolve(link) else {
+            emit("error", ["message": link.isEmpty ? "No stream" : "Offline file missing"])
             return
         }
-        let asset = AVURLAsset(url: url, options: [
-            "AVURLAssetHTTPHeaderFieldsKey": [
-                "User-Agent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
-            ],
-        ])
+        let asset = url.isFileURL
+            ? AVURLAsset(url: url)
+            : AVURLAsset(url: url, options: [
+                "AVURLAssetHTTPHeaderFieldsKey": [
+                    "User-Agent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
+                ],
+            ])
         let newItem = AVPlayerItem(asset: asset)
-        knownDuration = Self.knownDurations[link]
+        knownDuration = Self.knownDurations[link] ?? (current?.url == link && (current?.duration ?? 0) > 0 ? current?.duration : nil)
         // Keep a visible amount ahead of the playhead, so the buffered part of the progress bar means something.
         newItem.preferredForwardBufferDuration = 30
         ended = false
         let newPlayer = AVPlayer(playerItem: newItem)
         newPlayer.automaticallyWaitsToMinimizeStalling = true
-        newPlayer.volume = player?.volume ?? 1
+        newPlayer.volume = volume
+        newPlayer.isMuted = muted
         player = newPlayer
         item = newItem
 
@@ -98,7 +244,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: newItem, queue: .main
         ) { [weak self] _ in
-            self?.emit("ended")
+            self?.finished()
         }
         ticker = newPlayer.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
             guard let self, let item = self.item else { return }
@@ -111,11 +257,22 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
             // These audio streams carry silence past the song, and AVPlayer only calls it finished at the very end
             // of the file. The track really ends where YouTube says it does.
             if let known = self.knownDuration, !self.ended, position >= known - 0.5 {
-                self.ended = true
-                self.player?.pause()
-                self.emit("ended")
+                self.finished()
             }
         }
+    }
+
+    /// The song ended: the next queued one starts right away; with none queued, the app decides.
+    private func finished() {
+        guard !ended else { return }
+        ended = true
+        if !upcoming.isEmpty {
+            advance()
+            return
+        }
+        player?.pause()
+        showState()
+        emit("ended")
     }
 
     private func duration(from measured: Double) -> Double {
@@ -127,8 +284,13 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
+        if ended {
+            ended = false
+            player?.seek(to: .zero)
+        }
         player?.play()
         emit("playing")
+        showState()
     }
 
     private func seek(_ to: Double) {
@@ -141,7 +303,16 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
             guard finished else { return }
             // AVPlayer reports the old position until the seek lands; the web side waits for this.
             self?.emit("seeked", ["position": to])
+            self?.showState()
         }
+    }
+
+    /// Keeps the lock screen's play/pause and clock right, also while the app's JavaScript is asleep.
+    private func showState() {
+        guard let player else { return }
+        let position = CMTimeGetSeconds(player.currentTime())
+        let total = duration(from: item.map { CMTimeGetSeconds($0.duration) } ?? 0)
+        playback?.showState(playing: player.rate != 0, position: position.isFinite ? position : 0, duration: total)
     }
 
     private func bufferedEnd() -> Double {

@@ -35,7 +35,13 @@ interface Release {
   assets?: { name?: string; browser_download_url?: string; size?: number }[];
 }
 
+const ios = Capacitor.getPlatform() === "ios";
+/** What this platform installs from a release. */
+const ASSET = ios ? ".ipa" : ".apk";
+
 const androidUpdater: Updater = {
+  manualInstall: ios,
+
   async installed() {
     const info = await App.getInfo();
     return { version: info.version, code: Number(info.build) || 0 };
@@ -51,7 +57,7 @@ const androidUpdater: Updater = {
     if (res.status !== 200) throw new Error(`GitHub answered ${res.status}`);
     const release = (typeof res.data === "string" ? JSON.parse(res.data) : res.data) as Release;
     const code = release.tag_name ? codeOf(release.tag_name) : null;
-    const apk = release.assets?.find((a) => a.name?.endsWith(".apk") && a.browser_download_url);
+    const apk = release.assets?.find((a) => a.name?.endsWith(ASSET) && a.browser_download_url);
     if (release.draft || release.prerelease || code === null || !apk) return null;
     const { code: current } = await androidUpdater.installed();
     if (code <= current) return null;
@@ -59,7 +65,8 @@ const androidUpdater: Updater = {
       version: release.tag_name!.replace(/^fast-/, ""),
       code,
       notes: (release.body ?? "").trim(),
-      url: apk.browser_download_url!,
+      // iPhone: the release page (the .ipa is installed from the computer, with Sideloadly).
+      url: ios ? `https://github.com/${REPO}/releases/tag/${release.tag_name}` : apk.browser_download_url!,
       size: apk.size ?? 0,
     };
   },
@@ -80,5 +87,5 @@ const androidUpdater: Updater = {
   openInBrowser: (info) => Native.openInBrowser({ url: info.url }),
 };
 
-/** iOS builds come from the same code but install through other means. */
-export const updater: Updater | null = Capacitor.getPlatform() === "android" ? androidUpdater : null;
+/** Android installs its updates itself; the iPhone only says there is one (Apple allows installing through stores). */
+export const updater: Updater | null = Capacitor.getPlatform() === "android" || ios ? androidUpdater : null;
