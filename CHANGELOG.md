@@ -2,8 +2,7 @@
 
 O FastMusike é um fork do [Musike](https://github.com/Ernani1234/musike) (MIT) focado no **Android em aparelhos
 fracos**. O ponto de partida foi um Realme C21 (Helio G35, 4 GB de RAM), em que o Musike 1.5.1 ficava lento e picotava.
-O código dos outros apps (Windows, macOS, Linux, iPhone, web) continua no repositório e recebe as mudanças comuns, mas
-só o APK do Android é compilado e publicado.
+Depois vieram as versões para Windows (fast.18) e iPhone (fast.28), publicadas juntas em cada release.
 
 Cada push na `main` gera um APK assinado em [Releases](https://github.com/lucksos/FastMusike/releases) com a versão
 `1.5.1-fast.N`. O próprio app avisa e instala as atualizações (Ajustes › Atualizações).
@@ -22,7 +21,7 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.25 — FastMusike para iPhone
+## fast.28 — FastMusike para iPhone
 
 **Novidades**
 - **App de iPhone** em cada Release: `FastMusike-<versão>.ipa`, ao lado do APK e do instalador do Windows. É um app
