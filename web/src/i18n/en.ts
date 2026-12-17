@@ -650,7 +650,7 @@ export const en = {
     browser: "Download in browser",
     openRelease: "Open the new version's page",
     manualBody:
-      "On iPhone, the app tells you when there's a new version, but Apple doesn't let it install itself. To update, download the new version's .ipa on your computer and install it with Sideloadly, the same way as the first time: your playlists and settings stay.",
+      "On iPhone, the app tells you when there's a new version, but Apple doesn't let it install itself. To update: tap the button below, download the new version's .ipa (it goes to Files › Downloads) and install it with SideStore, in My Apps › +, with LocalDevVPN connected. It installs over the current one: your playlists and settings stay.",
     noBrowser: "No browser found to open the download.",
     toast: (version: string) => `FastMusike ${version} is available`,
     whatsNew: "What's new",

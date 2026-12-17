@@ -2,7 +2,7 @@ import Capacitor
 import UIKit
 
 /// FastMusike on the iPhone: Apple lets apps install only through stores, so an update is installed from the
-/// computer (Sideloadly). This only opens the new version's page on GitHub, from Settings > Updates.
+/// SideStore. This only opens the new version's page on GitHub, from Settings > Updates.
 @objc(MusikeUpdater)
 public class MusikeUpdater: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MusikeUpdater"

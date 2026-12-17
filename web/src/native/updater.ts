@@ -65,7 +65,7 @@ const androidUpdater: Updater = {
       version: release.tag_name!.replace(/^fast-/, ""),
       code,
       notes: (release.body ?? "").trim(),
-      // iPhone: the release page (the .ipa is installed from the computer, with Sideloadly).
+      // iPhone: the release page (the .ipa is installed with SideStore, on the phone itself).
       url: ios ? `https://github.com/${REPO}/releases/tag/${release.tag_name}` : apk.browser_download_url!,
       size: apk.size ?? 0,
     };

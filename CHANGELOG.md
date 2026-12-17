@@ -21,12 +21,20 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.29 — iPhone: instalação pelo SideStore
+
+**Mudanças**
+- A instalação recomendada no iPhone passou a ser pelo **SideStore**: o PC (com o iLoader) é usado uma vez só; depois
+  o próprio iPhone instala o FastMusike, renova os 7 dias e instala as atualizações, sem cabo. Passo a passo
+  completo no README, seção "FastMusike no iPhone". O Sideloadly continua como plano B.
+- O texto de Ajustes › Atualizações no iPhone explica como atualizar pelo SideStore.
+
 ## fast.28 — FastMusike para iPhone
 
 **Novidades**
 - **App de iPhone** em cada Release: `FastMusike-<versão>.ipa`, ao lado do APK e do instalador do Windows. É um app
-  separado do Musike original (identificador `app.fastmusike.ios`, nome FastMusike). Vem sem assinatura: o
-  Sideloadly assina com o seu Apple ID na hora de instalar (com Apple ID gratuito, reinstale a cada 7 dias).
+  separado do Musike original (identificador `app.fastmusike.ios`, nome FastMusike). Vem sem assinatura: é
+  assinado com o seu Apple ID na hora de instalar (com Apple ID gratuito, renove a cada 7 dias).
 - Já vem com o que é comum: fluidez, "Salvar em" várias playlists, busca dentro da playlist, importação de
   playlists, sincronização e "continuar de onde parou" com os outros aparelhos.
 - **Fila e botões da tela de bloqueio no nativo**, como no Android desde a fast.23: o player recebe as próximas 3
@@ -36,11 +44,10 @@ Resumo por tema, depois o detalhe versão por versão:
   iPhone; só ela vai ao Shazam. (No iPhone não dá para ter um bloco como o dos Ajustes rápidos do Android.)
 - **Google Drive**: backup, sincronização e "continuar de onde parou". O login abre a página do Google numa janela
   segura. Precisa de um cliente OAuth do tipo **iOS** no Google Cloud (passo a passo no README).
-- **Músicas offline** no armazenamento do iPhone, fora do backup do iCloud. Sobrevivem às reinstalações pelo
-  Sideloadly.
+- **Músicas offline** no armazenamento do iPhone, fora do backup do iCloud. Sobrevivem às reinstalações.
 - **Outro envio quando o YouTube bloqueia**, como no Android e no PC.
 - **Aviso de versão nova** em Ajustes › Atualizações: no iPhone o app não pode se instalar sozinho (regra da Apple),
-  então o botão abre a página da versão nova para baixar o `.ipa` no PC.
+  então o botão abre a página da versão nova para baixar o `.ipa`.
 
 ## fast.24 — preparação do iPhone
 

@@ -36,7 +36,7 @@ public class MusikeFiles: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// The offline song a saved path points to. Found by its file name: the app's folder gets a new path when the
-    /// app is installed again (as every Sideloadly update does), so the saved absolute path may be an old one.
+    /// app is installed again (as every SideStore or Sideloadly update does), so the saved absolute path may be an old one.
     static func locate(_ path: String) -> URL? {
         let name = URL(fileURLWithPath: path).lastPathComponent
         guard name.range(of: "^[A-Za-z0-9_-]{11}\\.m4a$", options: .regularExpression) != nil else { return nil }

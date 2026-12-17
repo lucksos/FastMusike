@@ -25,36 +25,97 @@
 ## FastMusike no iPhone
 
 A Apple só deixa instalar apps pela App Store ou por lojas autorizadas, e as duas exigem conta de desenvolvedor paga.
-Por isso o `.ipa` do FastMusike vem **sem assinatura** e é instalado pelo PC com o **Sideloadly**, que o assina com o
-seu Apple ID.
+Por isso o `.ipa` do FastMusike vem **sem assinatura** e é assinado com o seu próprio Apple ID (pode ser gratuito).
 
-- Com um **Apple ID gratuito**, o app funciona por **7 dias**. Depois é só instalar de novo pelo PC, do mesmo jeito.
-  Playlists, ajustes e músicas offline continuam. O Apple ID gratuito permite até 3 apps instalados assim.
-- Com uma **conta de desenvolvedor paga** (US$ 99/ano), o app dura 1 ano.
-- O app **não se atualiza sozinho** no iPhone. Ele avisa em Ajustes › Atualizações, e a atualização é a mesma
-  instalação pelo PC.
+O caminho recomendado é o **SideStore**: o PC é usado **uma vez só**, para instalar o SideStore. Depois disso, o próprio
+iPhone instala o FastMusike, renova os 7 dias e instala as atualizações, sem cabo e sem PC.
 
-### Instalar pela primeira vez (PC com Windows)
+**Regras do Apple ID gratuito** (são da Apple, valem para qualquer método):
 
-1. No PC, instale o **iTunes** e o **iCloud** baixados do site da Apple, **não** da Microsoft Store. Se já tiver as
-   versões da Microsoft Store, desinstale antes. O Sideloadly precisa delas para falar com o iPhone.
-2. Baixe e instale o **Sideloadly** em [sideloadly.io](https://sideloadly.io).
-3. Baixe o `FastMusike-<versão>.ipa` da [Release mais recente](https://github.com/lucksos/FastMusike/releases/latest).
-4. Ligue o iPhone no PC pelo cabo, desbloqueie e toque em **Confiar** quando ele perguntar.
-5. Abra o Sideloadly. O iPhone aparece em "iDevice". Arraste o `.ipa` para a janela, digite seu **Apple ID** no
-   campo "Apple account" e clique em **Start**. Na primeira vez ele pede a senha do Apple ID e o código de dois
+- Cada app assinado vale **7 dias**. Depois precisa ser renovado; no SideStore isso é um toque no próprio iPhone.
+  Se passar do prazo, o app só deixa de abrir; playlists, ajustes e músicas offline **não se perdem**.
+- No máximo **3 apps** assinados assim por aparelho. O SideStore ocupa um, o FastMusike outro: sobra um.
+- O FastMusike **não se atualiza sozinho** no iPhone. Ele avisa em Ajustes › Atualizações e abre a página da
+  versão nova; a instalação é feita pelo SideStore (veja "Atualizar o FastMusike").
+
+### O que é cada peça
+
+| Peça | Onde fica | Para que serve |
+|---|---|---|
+| **iTunes** | PC | Só o driver que deixa o PC conversar com o iPhone pelo cabo. |
+| **iLoader** | PC | Instala o SideStore no iPhone e deixa o "arquivo de pareamento" pronto. Usado uma vez. |
+| **SideStore** | iPhone | A "loja" que assina, instala e renova os apps com o seu Apple ID. |
+| **LocalDevVPN** | iPhone (App Store) | Uma VPN local que faz o iPhone achar que está ligado num computador. **Não** passa sua internet por lugar nenhum; só existe para o SideStore conseguir instalar e renovar. |
+| **Modo de Desenvolvedor** | Ajustes do iPhone | Chave da Apple que permite abrir apps assinados por você. |
+
+### Antes de começar
+
+- O iPhone precisa ter **código de bloqueio** (senha) ativo. Sem ele, o iOS não instala a VPN.
+- Atualize o iOS e use Wi-Fi (não dados móveis) durante a instalação e nas renovações.
+- Tenha em mãos o Apple ID e o celular/aparelho que recebe o código de dois fatores. Se preferir, pode usar um
+  Apple ID secundário só para assinar apps; ele não precisa ser o mesmo do iCloud do iPhone.
+
+### Parte 1 — No PC (uma vez por iPhone)
+
+1. **Instale o iTunes** ([apple.co/ms](https://apple.co/ms)). Se já tiver, não precisa reinstalar. Não precisa abrir
+   nem configurar; o iLoader só usa o driver dele.
+2. **Baixe o iLoader** em [github.com/nab138/iloader/releases](https://github.com/nab138/iloader/releases) (versão
+   mais recente, arquivo para Windows) e instale. Os únicos sites oficiais são esse e [iloader.app](https://iloader.app).
+3. **Abra o iLoader**, clique em **Add Account +** e entre com o Apple ID. Na primeira vez ele pede o código de dois
    fatores. A senha vai só para a Apple.
-6. Quando terminar ("Done"), no iPhone:
-   - **Ajustes › Privacidade e Segurança › Modo de Desenvolvedor**: ative e deixe o iPhone reiniciar. Depois de
-     reiniciar, confirme em **Ativar**. A opção só aparece depois do primeiro app instalado assim.
-   - **Ajustes › Geral › VPN e Gerenciamento de Dispositivos**: toque no seu Apple ID e em **Confiar**.
-7. Abra o FastMusike. Na primeira vez, importe um backup (Ajustes › Backup) ou conecte o Google Drive.
+4. **Ligue o iPhone no PC pelo cabo**, desbloqueie e toque em **Confiar** quando ele perguntar. Se o iPhone não
+   aparecer em "Devices", clique em **Refresh Devices**.
+5. Em **Devices**, selecione o iPhone. Em **Installers**, escolha **SideStore (Stable)** e espere terminar.
+   O iLoader instala o SideStore e já coloca o arquivo de pareamento no lugar.
 
-### Atualizar ou renovar os 7 dias
+Pode desligar o cabo. O PC não é mais necessário.
 
-Repita o passo 5 com o `.ipa` mais novo. O Sideloadly instala por cima e os dados continuam. Para não precisar do
-cabo, o Sideloadly também instala pelo Wi-Fi, com o iPhone e o PC na mesma rede, depois que o iTunes estiver
-configurado para "Sincronizar com este iPhone via Wi-Fi".
+### Parte 2 — No iPhone (uma vez)
+
+1. Na **App Store**, instale o **LocalDevVPN** (gratuito).
+2. **Ajustes › Geral › VPN e Gerenciamento de Dispositivos**: toque no seu Apple ID e em **Confiar**.
+   Isso diz ao iPhone que os apps assinados por você são de confiança.
+3. **Ajustes › Privacidade e Segurança › Modo de Desenvolvedor**: ative. O iPhone reinicia; depois, confirme em
+   **Ativar** e digite o código. (A opção só aparece depois que o SideStore foi instalado.)
+4. Abra o **LocalDevVPN** e toque em **Connect**. Na primeira vez, toque em **Permitir** e digite o código, para o
+   iOS adicionar a VPN. Deixe conectado sempre que for usar o SideStore.
+5. Abra o **SideStore**, vá em **My Apps** e toque em **7 DAYS** ao lado do próprio SideStore. Entre com o **mesmo
+   Apple ID** usado no iLoader. Quando ele renovar, está tudo pronto.
+
+### Parte 3 — Instalar o FastMusike
+
+1. No iPhone, abra a [Release mais recente](https://github.com/lucksos/FastMusike/releases/latest) no Safari e toque em
+   `FastMusike-<versão>.ipa`. O arquivo vai para **Arquivos › Downloads**.
+2. Com o LocalDevVPN conectado, abra o SideStore › **My Apps**, toque em **+** e escolha o `.ipa`.
+3. Quando terminar, abra o FastMusike. Na primeira vez, traga as playlists por **Ajustes › Backup › Importar**
+   (o backup exportado do Android) ou pelo Google Drive, se ele estiver ligado nessa versão.
+
+### Renovar os 7 dias
+
+Uma vez por semana (ou quando o SideStore avisar): conecte o LocalDevVPN, abra o SideStore › **My Apps** e toque em
+**Refresh All**. Isso renova o SideStore e o FastMusike juntos.
+
+Opcional, para não esquecer: no app **Atalhos**, crie uma automação diária (Automação › Horário do Dia ›
+Executar Imediatamente) com as ações **Abrir app › SideStore** seguida de **Refresh All Apps** (ação do SideStore).
+Abrir o SideStore antes evita o erro "You are not signed in" que aparece no iOS 27 quando ele está fechado.
+
+### Atualizar o FastMusike
+
+Quando o app avisar de versão nova, toque em **Abrir a página da versão nova**, baixe o `.ipa` novo e instale pelo SideStore
+(**My Apps › +**), como na Parte 3. Ele instala por cima: os dados continuam.
+
+### Se algo der errado
+
+- **SideStore diz que não consegue conectar / instalar**: confira se o LocalDevVPN está conectado e se o iPhone está
+  no Wi-Fi.
+- **Erro de certificado ("certificate in process" ou parecido)**: no iLoader, revogue os certificados antigos e
+  instale o SideStore de novo.
+- **Renovação parou de funcionar depois de uma atualização do iOS** (já aconteceu no iOS 26.4): ligue o iPhone no PC,
+  abra o iLoader e use a opção de substituir o arquivo de pareamento, ou instale o SideStore de novo. Os dados do
+  FastMusike não se perdem.
+- **Plano B, sem SideStore**: o [Sideloadly](https://sideloadly.io) ou o
+  [Impactor](https://github.com/khcrysalis/impactor) instalam o `.ipa` direto pelo PC. Funciona, mas a renovação dos
+  7 dias também precisa do PC e do cabo toda semana.
 
 ### Google Drive no iPhone (uma vez só)
 
