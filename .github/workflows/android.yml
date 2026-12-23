@@ -178,6 +178,7 @@ jobs:
 
   ios:
     # Intel Macs: GitHub's Apple-silicon ones are often too busy to pick up the job ("not acquired by Runner").
+    # Intel ones can be busy too (fast.30): the release then goes out without the .ipa; pushing again retries.
     runs-on: macos-15-intel
     env:
       LOG: ${{ github.workspace }}/../build-ios.log
