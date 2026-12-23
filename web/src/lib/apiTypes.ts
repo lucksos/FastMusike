@@ -126,6 +126,8 @@ export interface SyncBridge {
   replace(favorites: Track[], playlists: Playlist[]): Promise<void>;
   /** "Realme RMX3201": how other phones name this one. */
   deviceName(): Promise<string>;
+  /** Which app this is, shown next to its name in the device list. */
+  platform: "android" | "ios" | "windows";
 }
 
 /** A song recognized by listening (Shazam), before it is looked up on YouTube Music. */

@@ -18,8 +18,28 @@ Resumo por tema, depois o detalhe versão por versão:
 | "Salvar em" várias playlists, busca dentro da playlist | fast.7, fast.8 |
 | Identificar música (Shazam) com bloco nos Ajustes rápidos | fast.10 |
 | Importar playlists (YouTube, Spotify, Google Takeout, CSV/M3U/TXT) | fast.11, fast.12 |
+| Sincronização entre aparelhos (Firebase, entrada por código) | fast.17, fast.30 |
 
 ---
+
+## fast.30 — Android, iPhone e Windows: sincronização pelo Firebase
+
+**Novidades**
+- **Aparelhos e sincronização** (Ajustes): os aparelhos se juntam numa biblioteca no Firebase, sem conta. No
+  primeiro, "Criar minha biblioteca"; nele, "Adicionar aparelho" mostra um código de 6 letras e números (vale 10
+  minutos); no outro, digita-se o código; o primeiro confirma com "Aceitar". Cada pessoa tem a própria biblioteca.
+- **Sincronização na hora**: o que muda num aparelho chega aos outros em poucos segundos (antes: a cada 5 minutos,
+  pelo Drive). A forma de juntar as mudanças é a mesma (nada é perdido quando dois aparelhos mudam ao mesmo tempo).
+- **Lista dos aparelhos** da biblioteca, com o que cada um está tocando ou quando foi aberto pela última vez, e o
+  botão para remover um aparelho (perdido, vendido) ou tirar este da biblioteca.
+- **iPhone**: a sincronização e o "continuar de onde parou" funcionam sem precisar do Google Drive.
+
+**Mudanças**
+- O Google Drive fica só para os backups; a sincronização saiu dele.
+- O Firebase só é carregado nos aparelhos que estão numa biblioteca, alguns segundos depois de o app abrir.
+- Proteções: as regras do Firebase (`firestore.rules`) só deixam os aparelhos aceitos lerem ou mudarem a
+  biblioteca; cada aparelho envia no máximo 1.500 atualizações por dia; orçamento com aviso por e-mail no Google
+  Cloud.
 
 ## fast.29 — iPhone: instalação pelo SideStore
 

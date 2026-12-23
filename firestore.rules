@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// FastMusike on Firebase (project MeusApps). Each installed app is an anonymous user; a "library" lists the devices
+// (users) allowed in it. Nothing is readable or writable outside these rules. See web/src/lib/cloud.ts.
+// Published from the Firebase console (Firestore > Rules); keep this file and the console the same.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function libraryDoc(id) {
+      return get(/databases/$(database)/documents/libraries/$(id));
+    }
+    function member(id) {
+      return signedIn() && exists(/databases/$(database)/documents/libraries/$(id))
+        && request.auth.uid in libraryDoc(id).data.members;
+    }
+
+    // Which library a device is in: only that device sees or writes it, and only for a library it's a member of.
+    match /users/{uid} {
+      allow get, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lib'])
+        && request.auth.uid in getAfter(/databases/$(database)/documents/libraries/$(request.resource.data.lib)).data.members;
+    }
+
+    match /libraries/{id} {
+      allow get: if signedIn() && request.auth.uid in resource.data.members;
+      // A new library has only its creator in it.
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members.keys().hasOnly([request.auth.uid]);
+      // Members add (accept) or remove devices; nothing else changes.
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
+      allow delete: if false;
+
+      // Playlists, favorites and what each device plays: members only. ({sub}/ so that this never matches the
+      // library document itself, which only the rules above may change.)
+      match /{sub}/{rest=**} {
+        allow read, write: if member(id);
+      }
+    }
+
+    // "Add a device" codes. Anyone signed in may look one up (they're random, short-lived and need approval); the
+    // device asking to join may only add itself, before the code expires; the library's devices answer.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if member(request.resource.data.lib)
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['lib', 'by', 'exp', 'joiners', 'accepted', 'refused'])
+        && request.resource.data.joiners.size() == 0
+        && request.resource.data.accepted.size() == 0
+        && request.resource.data.refused.size() == 0
+        && request.resource.data.exp < request.time + duration.value(15, 'm');
+      allow update: if signedIn() && (
+        (member(resource.data.lib)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted', 'refused']))
+        || (request.time < resource.data.exp
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['joiners'])
+          && request.resource.data.joiners.diff(resource.data.joiners).affectedKeys().hasOnly([request.auth.uid]))
+      );
+      allow delete: if signedIn() && member(resource.data.lib);
+    }
+  }
+}

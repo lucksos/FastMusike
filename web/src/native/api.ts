@@ -171,9 +171,11 @@ export const drive = android || iosDrive ? androidDrive : null;
 /** MusikeDevicePlugin.java, for this phone's name. */
 const DeviceInfo = registerPlugin<{ info(): Promise<{ model?: string }> }>("MusikeDevice");
 
+/** Playlists in step between devices (Firebase, stores/sync.ts): FastMusike on Android and iPhone. */
 export const syncBridge: SyncBridge | null =
-  android || iosDrive
+  android || ios
     ? {
+      platform: android ? "android" : "ios",
       read: async () => {
         const lib = await library.getLibrary();
         return { favorites: lib.favorites, playlists: lib.playlists };

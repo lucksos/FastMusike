@@ -121,7 +121,7 @@ export const audioBridge: { postMessage(message: unknown): void } | null = null;
 /** Choosing between the native player and the WebView's <audio> (Android only). */
 export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
 export const drive: DriveBackend | null = desktopDrive;
-/** Syncing playlists between devices through Drive: FastMusike on Android and Windows. */
+/** Playlists in step between devices (Firebase, stores/sync.ts): FastMusike on Windows. */
 export const syncBridge: SyncBridge | null = makeDesktopSync({
   library: () => api.library(),
   importLibrary: (backup, mode) => api.importLibrary(backup, mode),

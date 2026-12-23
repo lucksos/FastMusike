@@ -9,18 +9,49 @@
 > - quando o YouTube pede login ou bloqueia o país, toca outro envio da mesma música;
 > - músicas offline na memória interna ou no cartão SD, escondidas dos outros tocadores;
 > - backup no Google Drive (área oculta do app) e exportação com "Salvar como";
-> - playlists e favoritas sincronizadas entre aparelhos e "continuar de onde parou" em outro aparelho;
+> - playlists e favoritas iguais em todos os aparelhos, na hora, e "continuar de onde parou" em outro aparelho
+>   (Firebase, sem conta: os aparelhos entram com um código; veja [Aparelhos e sincronização](#aparelhos-e-sincronização));
 > - "Salvar em" várias playlists de uma vez e busca dentro da playlist;
 > - Identificar música (Shazam), com bloco nos Ajustes rápidos;
 > - importação de playlists: link do YouTube/YouTube Music, CSV do Spotify (Exportify), Google Takeout, TuneMyMusic,
 >   M3U e TXT, sem limite de 50 músicas.
 >
-> - **Windows**: o mesmo app, com atualização automática, Drive, sincronização com os celulares e Identificar
+> - **Windows**: o mesmo app, com atualização automática, backup no Drive, sincronização com os celulares e Identificar
 >   música (Ctrl+Alt+I). Veja [FastMusike no Windows](#fastmusike-no-windows).
-> - **iPhone**: o mesmo app, com fila e tela de bloqueio nativas, Drive e sincronização, Identificar música e músicas
+> - **iPhone**: o mesmo app, com fila e tela de bloqueio nativas, sincronização, backup no Drive, Identificar música e músicas
 >   offline. Veja [FastMusike no iPhone](#fastmusike-no-iphone).
 >
 > Tudo o que mudou, versão por versão: **[CHANGELOG.md](CHANGELOG.md)**. O resto deste README é o do Musike original.
+
+## Aparelhos e sincronização
+
+Os aparelhos (Android, iPhone, Windows) se juntam numa **biblioteca** e passam a ter as mesmas playlists e favoritas.
+O que muda num aparelho chega aos outros em poucos segundos, e o "continuar de onde parou" mostra a música que outro
+aparelho tocava. Fica em **Ajustes › Aparelhos e sincronização**.
+
+**Primeira vez:**
+
+1. No primeiro aparelho: **Criar minha biblioteca**. As playlists e favoritas dele viram a biblioteca.
+2. Nele, toque em **Adicionar aparelho**. Aparece um código de 6 letras e números, válido por 10 minutos.
+3. No outro aparelho: **A biblioteca já está em outro aparelho**, digite o código e toque em **Entrar**.
+4. No primeiro, aparece "fulano quer entrar": toque em **Aceitar**. O outro aparelho entra sozinho e junta as
+   playlists dele com as da biblioteca (nada é apagado nessa primeira vez).
+
+**Para saber:**
+
+- Não precisa de conta. Cada app instalado ganha uma identidade anônima no Firebase; só os aparelhos aceitos na
+  biblioteca leem ou mudam os dados dela (regras em [`firestore.rules`](firestore.rules)).
+- Cada pessoa tem a própria biblioteca: duas pessoas, duas bibliotecas, cada uma com os aparelhos dela.
+- Apagar os dados do app ou reinstalar do zero faz o aparelho perder a identidade: é só entrar de novo com um código
+  novo. As playlists não se perdem, estão na biblioteca.
+- Em **Aparelhos na biblioteca** dá para remover um aparelho (perdido, vendido). Ele para de sincronizar na hora.
+- O Google Drive continua só para os backups.
+
+**Onde fica e quanto custa:** projeto Firebase **MeusApps** (`meusapps-513618`), banco Firestore em São Paulo. O uso
+de duas pessoas fica muito abaixo da cota gratuita diária (50 mil leituras e 20 mil gravações). Como proteção, cada
+aparelho envia no máximo 1.500 atualizações por dia, e há um orçamento de R$ 5/mês no Google Cloud que avisa por
+e-mail em 50%, 90% e 100%. A configuração do Firebase que vai no app (`web/src/lib/cloud.ts`) não é segredo: o que
+protege os dados são as regras.
 
 ## FastMusike no iPhone
 
@@ -153,7 +184,7 @@ O login do Google no computador usa um cliente OAuth do tipo **App para computad
    abre no navegador.
 
 O escopo é o mesmo do Android (`drive.appdata`, a área oculta do app), então o PC e os celulares enxergam os mesmos
-backups e a mesma sincronização. O Google descreve a "chave secreta" de apps de computador como não confidencial:
+backups. O Google descreve a "chave secreta" de apps de computador como não confidencial:
 ela só faz parte do protocolo e vai dentro do instalador.
 
 

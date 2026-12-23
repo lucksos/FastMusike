@@ -18,6 +18,7 @@ import { useUi } from "../stores/ui";
 import { BackupSection } from "./BackupSection";
 import { AccentPicker, LayoutSection } from "./CustomizeSection";
 import { Modal } from "./Modal";
+import { DevicesSection } from "./DevicesSection";
 import { DriveSection } from "./DriveSection";
 import { OfflineSection } from "./OfflineSection";
 import { UpdateSection } from "./UpdateSection";
@@ -209,6 +210,8 @@ export function SettingsDialog() {
         <OfflineSection />
 
         <LayoutSection />
+
+        <DevicesSection />
 
         <DriveSection />
 
