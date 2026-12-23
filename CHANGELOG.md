@@ -22,6 +22,11 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.31 — mesma versão da fast.30
+
+Nova tentativa de compilar o iPhone: o GitHub não tinha nenhum Mac livre nas duas vezes, então a fast.30 e a fast.31
+saíram só com Android e Windows. O conteúdo é o da fast.30, abaixo.
+
 ## fast.30 — Android, iPhone e Windows: sincronização pelo Firebase
 
 **Novidades**
