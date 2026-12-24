@@ -22,6 +22,11 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.33 — mesma versão da fast.32
+
+Nova tentativa de compilar o iPhone, agora num Mac Apple Silicon do GitHub (os Intel estavam sem vaga). O conteúdo é o
+da fast.32 e da fast.30, abaixo.
+
 ## fast.32 — Android, iPhone e Windows: salvar em playlist durante a música
 
 **Novidades**
