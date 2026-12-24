@@ -125,6 +125,8 @@ export const pt: Messages = {
   },
 
   player: {
+    save: "Salvar em playlist",
+    savedIn: (n) => (n === 1 ? "Salva em 1 playlist (toque para mudar)" : `Salva em ${n} playlists (toque para mudar)`),
     repeatOff: "Repetir: desligado",
     repeatAll: "Repetir: fila",
     repeatOne: "Repetir: faixa",

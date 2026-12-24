@@ -131,6 +131,8 @@ export const en = {
   },
 
   player: {
+    save: "Save to playlist",
+    savedIn: (n: number) => (n === 1 ? "Saved in 1 playlist (tap to change)" : `Saved in ${n} playlists (tap to change)`),
     repeatOff: "Repeat: off",
     repeatAll: "Repeat: queue",
     repeatOne: "Repeat: track",

@@ -1,10 +1,11 @@
-import { QueueIcon, XIcon } from "@phosphor-icons/react";
+import { DotsThreeVerticalIcon, QueueIcon, XIcon } from "@phosphor-icons/react";
 import { memo } from "react";
 import { pendingHeight, useProgressive } from "../hooks/useProgressive";
 import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
 
@@ -31,6 +32,22 @@ const QueueRow = memo(function QueueRow({
   onRemove: (i: number) => void;
 }) {
   const t = useT();
+  const openMenu = useUi((s) => s.openMenu);
+  // The song's menu (save in playlists, favorites, play next...), as in any song list.
+  const more = (
+    <button
+      type="button"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        openMenu({ track, x: r.right - 256, y: r.bottom + 6 });
+      }}
+      aria-label={t.trackList.moreFor(track.title)}
+      title={t.trackList.more}
+      className="relative z-10 hidden size-8 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-surface-4 hover:text-fg group-hover:grid max-md:grid"
+    >
+      <DotsThreeVerticalIcon size={18} weight="bold" />
+    </button>
+  );
   return (
     <li
       className={cn(
@@ -45,10 +62,14 @@ const QueueRow = memo(function QueueRow({
         <p className="truncate text-xs text-fg-2">{track.artist}</p>
       </div>
       {isCurrent ? (
-        <Equalizer live={live} className="mr-2" />
+        <>
+          <Equalizer live={live} className="mr-2" />
+          {more}
+        </>
       ) : (
         <>
-          <span className="pointer-events-none font-mono text-xs text-fg-3 tabular-nums group-hover:hidden">
+          {more}
+          <span className="pointer-events-none font-mono text-xs text-fg-3 tabular-nums group-hover:hidden max-md:hidden">
             {track.duration ? formatTime(track.duration) : ""}
           </span>
           <button

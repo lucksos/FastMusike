@@ -3,6 +3,7 @@ import {
   MusicNotesIcon,
   PauseIcon,
   PlayIcon,
+  PlaylistIcon,
   RepeatIcon,
   RepeatOnceIcon,
   ShuffleIcon,
@@ -21,6 +22,7 @@ import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlayer, useProgress } from "../player/player";
 import { favoriteIds, useLibrary } from "../stores/library";
+import { useUi } from "../stores/ui";
 import { IconButton, PlayDisc } from "./IconButton";
 import { Slider } from "./Slider";
 
@@ -155,6 +157,27 @@ export function FavoriteButton({ track, size = "md" }: { track: Track | null; si
       onClick={() => track && void toggle(track)}
     >
       <HeartIcon size={size === "lg" ? 24 : 19} weight={isFavorite ? "fill" : "regular"} />
+    </IconButton>
+  );
+}
+
+/**
+ * Save the song in playlists (the "Save in" dialog, with every playlist ticked or not), next to the heart: filled
+ * when the song is in at least one playlist.
+ */
+export function SaveButton({ track, size = "md" }: { track: Track | null; size?: "sm" | "md" | "lg" }) {
+  const count = useLibrary((s) => (track ? s.playlists.filter((p) => p.tracks.some((x) => x.id === track.id)).length : 0));
+  const open = useUi((s) => s.openAddToPlaylist);
+  const t = useT();
+  return (
+    <IconButton
+      label={count ? t.player.savedIn(count) : t.player.save}
+      active={count > 0}
+      size={size}
+      disabled={!track}
+      onClick={() => track && open([track])}
+    >
+      <PlaylistIcon size={size === "lg" ? 24 : 19} weight={count ? "fill" : "regular"} />
     </IconButton>
   );
 }

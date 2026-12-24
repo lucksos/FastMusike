@@ -22,6 +22,15 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.32 — Android, iPhone e Windows: salvar em playlist durante a música
+
+**Novidades**
+- **Botão "Salvar em playlist"** ao lado do coração, na tela cheia da música, na barra do player (Windows) e no
+  vídeo em tela cheia. Abre o "Salvar em", com todas as playlists para marcar ou desmarcar (e criar uma nova). O
+  ícone fica preenchido quando a música já está em alguma playlist.
+- **Botão ⋮ em cada música da fila**: abre o mesmo menu das listas (salvar em playlists, favoritas, tocar a seguir,
+  rádio, abrir no YouTube). Serve para salvar uma música que veio de uma busca ou do rádio automático.
+
 ## fast.31 — mesma versão da fast.30
 
 Nova tentativa de compilar o iPhone: o GitHub não tinha nenhum Mac livre nas duas vezes, então a fast.30 e a fast.31

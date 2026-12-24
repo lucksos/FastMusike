@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 import { cn } from "../lib/format";
 import { selectCurrent, usePlayer, useStatusText, videoEl } from "../player/player";
 import { useUi } from "../stores/ui";
-import { FavoriteButton, Scrubber, Transport, Volume } from "./Controls";
+import { FavoriteButton, SaveButton, Scrubber, Transport, Volume } from "./Controls";
 import { IconButton } from "./IconButton";
 
 /**
@@ -258,6 +258,7 @@ export function Theater() {
               <Scrubber />
               <div className="grid grid-cols-[1fr_auto_1fr] items-center">
                 <div className="flex items-center">
+                  <SaveButton track={track} />
                   <FavoriteButton track={track} />
                 </div>
                 <Transport />
