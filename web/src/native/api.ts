@@ -140,9 +140,15 @@ export const streamSource = async (id: string): Promise<string> => {
   return (await (await yt()).resolveAudio(id)).url;
 };
 
+/** A stream that wouldn't play: the next try asks YouTube again, through another client if this one's link was refused. */
+export async function forgetStream(url: string, refused: boolean): Promise<void> {
+  if (!url || url.includes("/_fastmusike_offline_/")) return;
+  (await yt()).forgetUrl(url, refused);
+}
+
 export async function explainStreamError(url: string): Promise<{ message: string }> {
   if (url.includes("/_fastmusike_offline_/")) return { message: getT().player.streamFailed };
-  (await yt()).forgetUrl(url);
+  (await yt()).forgetUrl(url, true);
   return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
 }
 

@@ -43,6 +43,36 @@ const LAST_RESORT = ["ANDROID_VR"];
 
 let clients = storedClients();
 
+// ── Clients whose links stopped playing ─────────────────────────────────────────────────────────────────────────
+// YouTube sometimes still hands out a client's links but refuses them when the player opens them ("YouTube stopped
+// serving this track"). Such a client goes to the end of the list for a while, so the next try asks another one.
+const SUSPECT_KEY = "musike:stream-suspect";
+const SUSPECT_FOR = 30 * 60_000;
+const suspect: Record<string, number> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(SUSPECT_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+})();
+
+function markSuspect(client: string) {
+  suspect[client] = Date.now() + SUSPECT_FOR;
+  try {
+    localStorage.setItem(SUSPECT_KEY, JSON.stringify(suspect));
+  } catch {
+    /* kept for this session */
+  }
+}
+
+/** The clients to ask, in order: the published list, then the last resort; those whose links just failed, last. */
+function ordered(list: string[]): string[] {
+  const all = [...new Set([...list, ...LAST_RESORT])];
+  const now = Date.now();
+  const bad = (c: string) => (suspect[c] ?? 0) > now;
+  return [...all.filter((c) => !bad(c)), ...all.filter(bad)];
+}
+
 // Pick up a newer client list in the background; the stored one (or the default) is used meanwhile.
 void fetchRemoteClients(REMOTE_KEY).then((remote) => {
   if (!remote) return;
@@ -80,7 +110,7 @@ async function resolve(id: string): Promise<DirectAudio> {
     return native;
   }
   try {
-    const resolved = await directAudio(id, clients, getLang());
+    const resolved = await directAudio(id, ordered(clients), getLang());
     cache.set(id, resolved);
     return resolved;
   } catch (e) {
@@ -89,23 +119,13 @@ async function resolve(id: string): Promise<DirectAudio> {
     // The same song is usually up more than once (the album track, the music video, a lyric video): play another.
     const other = await alternate(id).catch(() => null);
     if (other) return other;
-    const last = LAST_RESORT.filter((c) => !clients.includes(c));
-    if (last.length) {
-      try {
-        const resolved = await directAudio(id, last, getLang());
-        cache.set(id, resolved);
-        return resolved;
-      } catch {
-        /* keep the first client's reason: it's the one that explains */
-      }
-    }
     throw new ApiError(404, explain(reason));
   }
 }
 
 /** One upload's audio: the iPhone's native resolver first (the in-app clients get bot-checked there), then ours. */
 async function resolveOne(id: string): Promise<DirectAudio> {
-  return (await resolveOnIos(id)) ?? directAudio(id, clients, getLang());
+  return (await resolveOnIos(id)) ?? directAudio(id, ordered(clients), getLang());
 }
 
 // ── Another upload of the same song ─────────────────────────────────────────────────────────────────────────────
@@ -190,7 +210,14 @@ export function resolveAudio(id: string): Promise<DirectAudio> {
   return job;
 }
 
-/** Forgets the stream behind a URL that stopped working, so the next try resolves a fresh one. */
-export function forgetUrl(url: string) {
-  for (const [id, r] of cache) if (r.url === url) cache.delete(id);
+/**
+ * Forgets the stream behind a URL that wouldn't play, so the next try resolves a fresh one; the client that gave it
+ * goes to the end of the list for a while (a link refused right away usually means YouTube closed that client).
+ */
+export function forgetUrl(url: string, refused = false) {
+  for (const [id, r] of cache) {
+    if (r.url !== url) continue;
+    cache.delete(id);
+    if (refused && r.client) markSuspect(r.client);
+  }
 }

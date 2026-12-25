@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { getT, useT } from "../i18n";
-import { api, capabilities, explainStreamError, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
+import { api, capabilities, explainStreamError, forgetStream, streamSource, systemMedia, type ApiError, type ErrorCode } from "../lib/api";
 import { createAudio, type QueuedSong, type SongMeta } from "../lib/audio";
 import { shuffled } from "../lib/format";
 import type { Track } from "../lib/types";
@@ -344,8 +344,14 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const url = media.currentSrc || media.src;
     if (capabilities.retryOnError && retriedToken !== mine) {
       const at = media.currentTime || progress().position;
-      load(get().index, { startAt: at, autoplay: true });
-      retriedToken = token;
+      // Refused before playing anything: that client's links don't work now, so the retry asks another one. Failing
+      // later in the song is usually just an expired link: a fresh one from the same client does.
+      retriedToken = mine; // one retry per song, even if the media reports the error twice
+      void forgetStream(url, at < 1).then(() => {
+        if (mine !== token) return;
+        load(get().index, { startAt: at, autoplay: true });
+        retriedToken = token;
+      });
       return;
     }
     set({ status: "error" });

@@ -22,6 +22,14 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.35 — Android e iPhone: "O YouTube parou de entregar esta faixa"
+
+**Correções**
+- Quando o YouTube entrega o link do áudio mas recusa na hora de tocar, a nova tentativa agora pede um link novo por
+  **outro cliente** (ANDROID_VR). Antes, ela reaproveitava o mesmo link recusado, guardado na memória, e a música
+  falhava de novo. O cliente cujos links foram recusados vai para o fim da fila por 30 minutos.
+- ANDROID_VR entra logo depois do cliente principal, antes de procurar outro envio da mesma música.
+
 ## fast.34 — Android e iPhone: troca de cliente do YouTube pelo próprio repositório
 
 **Mudanças**

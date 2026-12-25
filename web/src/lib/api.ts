@@ -133,6 +133,9 @@ export const identify: IdentifyBackend | null = desktopIdentifyBackend;
 export const capabilities = { video: true, engineSettings: true, retryOnError: false };
 
 /** Media elements hide the HTTP error body; fetch it to show the real reason. */
+/** The server resolves streams itself (and retries there): nothing to forget here. */
+export async function forgetStream(_url: string, _refused: boolean): Promise<void> {}
+
 export async function explainStreamError(url: string): Promise<{ message: string; code?: ErrorCode }> {
   const t = getT();
   try {

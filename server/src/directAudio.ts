@@ -22,6 +22,8 @@ export interface DirectAudio {
   duration: number;
   /** When the URL stops working (ms). */
   expiresAt: number;
+  /** The YouTube client that gave it (so a client whose URLs stop playing can be put last). */
+  client?: string;
 }
 
 export const validClients = (v: unknown): string[] | null =>
@@ -66,6 +68,7 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
         title: info.basic_info?.title ?? "",
         duration: info.basic_info?.duration ?? 0,
         expiresAt: expire || Date.now() + 3 * 3600_000,
+        client,
       };
     } catch (e) {
       reason = (e as Error).message || reason;
