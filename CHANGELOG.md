@@ -22,6 +22,14 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.34 — Android e iPhone: troca de cliente do YouTube pelo próprio repositório
+
+**Mudanças**
+- A lista de "clientes do YouTube" que o app usa para pedir o áudio (`mobile/streaming.json`) passou a ser lida do
+  repositório do FastMusike, não mais do Musike original. Quando o YouTube fechar uma porta, a troca é feita
+  editando esse arquivo no GitHub: os aparelhos pegam a lista nova ao abrir o app, sem versão nova.
+- Diagnóstico: `tools/yt-probe` testa no GitHub quais clientes ainda entregam áudio tocável.
+
 ## fast.33 — mesma versão da fast.32
 
 Nova tentativa de compilar o iPhone, agora num Mac Apple Silicon do GitHub (os Intel estavam sem vaga). O conteúdo é o

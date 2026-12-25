@@ -32,6 +32,9 @@ on:
       - "docker-compose.yml"
       - ".github/scripts/release_notes.py"
       - ".github/workflows/release-notes.yml"
+      - "tools/yt-probe/**"
+      - ".github/workflows/yt-probe.yml"
+      - "mobile/streaming.json"
   workflow_dispatch:
 
 concurrency:

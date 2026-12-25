@@ -12,7 +12,8 @@ import { text, withClient } from "./search.js";
  */
 
 export const DEFAULT_CLIENTS = ["VISIONOS"];
-const REMOTE_CONFIG = "https://raw.githubusercontent.com/Ernani1234/musike/main/mobile/streaming.json";
+// FastMusike's own copy (lucksos/FastMusike), so switching clients doesn't depend on the original project.
+const REMOTE_CONFIG = "https://raw.githubusercontent.com/lucksos/FastMusike/main/mobile/streaming.json";
 
 export interface DirectAudio {
   url: string;

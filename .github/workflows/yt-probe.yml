@@ -1,0 +1,37 @@
+# Tests which YouTube clients still give playable audio (tools/yt-probe/probe.mjs), with the youtubei.js version the
+# app uses and the newest one. Runs when the probe changes; the result is attached to the "yt-probe" pre-release.
+name: YouTube probe
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/yt-probe/**", ".github/workflows/yt-probe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Probe
+        run: |
+          OUT="$RUNNER_TEMP/yt-probe.txt"
+          echo "Run $(date -u +%FT%TZ) on GitHub (datacenter IP: YouTube may bot-check more than at home)" > "$OUT"
+          for v in 18.1.0 latest; do
+            d="$RUNNER_TEMP/p-$v"; mkdir -p "$d"; cp tools/yt-probe/probe.mjs "$d/"
+            (cd "$d" && npm init -y >/dev/null && npm i "youtubei.js@$v" >/dev/null 2>&1 \
+              && YTJS_VERSION="$(node -p "require('youtubei.js/package.json').version")" node probe.mjs) >> "$OUT" 2>&1 || echo "probe $v failed" >> "$OUT"
+            echo >> "$OUT"
+          done
+          cat "$OUT"
+          gh release view yt-probe >/dev/null 2>&1 || gh release create yt-probe --prerelease --target "$GITHUB_SHA" \
+            --title "YouTube probe" --notes "Result of the last YouTube probe (tools/yt-probe)."
+          gh release upload yt-probe "$OUT" --clobber
