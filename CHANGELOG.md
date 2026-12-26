@@ -22,7 +22,7 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.36 — Android: "O YouTube parou de entregar esta faixa" (identidade do player)
+## fast.37 — Android: "O YouTube parou de entregar esta faixa" (identidade do player)
 
 **Correções**
 - O player do Android passa a tocar cada música com a mesma identidade do cliente que pediu o link ao YouTube (o
