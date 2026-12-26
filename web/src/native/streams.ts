@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
-import { DEFAULT_CLIENTS, directAudio, fetchRemoteClients, validClients, type DirectAudio } from "../../../server/src/directAudio";
+import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, validClients, type DirectAudio } from "../../../server/src/directAudio";
+import { setClientAgents } from "./audio";
 import { msg, tr } from "../../../server/src/i18n";
 import { trackInfo } from "../../../server/src/playlist";
 import { search } from "../../../server/src/search";
@@ -42,6 +43,9 @@ function storedClients(): string[] {
 const LAST_RESORT = ["ANDROID_VR"];
 
 let clients = storedClients();
+
+// The player and the downloads present the same identity as the client that asked for each stream.
+setClientAgents(clientUserAgents());
 
 // ── Clients whose links stopped playing ─────────────────────────────────────────────────────────────────────────
 // YouTube sometimes still hands out a client's links but refuses them when the player opens them ("YouTube stopped

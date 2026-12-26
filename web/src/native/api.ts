@@ -146,10 +146,12 @@ export async function forgetStream(url: string, refused: boolean): Promise<void>
   (await yt()).forgetUrl(url, refused);
 }
 
-export async function explainStreamError(url: string): Promise<{ message: string }> {
-  if (url.includes("/_fastmusike_offline_/")) return { message: getT().player.streamFailed };
+export async function explainStreamError(url: string, reason?: string): Promise<{ message: string }> {
+  // The player's short reason ("403") goes along, so a report says which way it failed.
+  const failed = reason ? `${getT().player.streamFailed} (${reason})` : getT().player.streamFailed;
+  if (url.includes("/_fastmusike_offline_/")) return { message: failed };
   (await yt()).forgetUrl(url, true);
-  return { message: navigator.onLine ? getT().player.streamFailed : getT().player.offline };
+  return { message: navigator.onLine ? failed : getT().player.offline };
 }
 
 /** Backups: Android's "Save as" (any folder, the SD card, a cloud drive's own picker); the share sheet on iOS. */

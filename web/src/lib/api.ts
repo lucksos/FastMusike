@@ -136,7 +136,7 @@ export const capabilities = { video: true, engineSettings: true, retryOnError: f
 /** The server resolves streams itself (and retries there): nothing to forget here. */
 export async function forgetStream(_url: string, _refused: boolean): Promise<void> {}
 
-export async function explainStreamError(url: string): Promise<{ message: string; code?: ErrorCode }> {
+export async function explainStreamError(url: string, _reason?: string): Promise<{ message: string; code?: ErrorCode }> {
   const t = getT();
   try {
     const res = await fetch(url, { headers: { Range: "bytes=0-0", [LANG_HEADER]: getLang() } });

@@ -1,6 +1,7 @@
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import type { OfflineBackend, OfflineEntry } from "../lib/apiTypes";
 import type { Track } from "../lib/types";
+import { agentForUrl } from "./audio";
 import { Files } from "./files";
 
 /**
@@ -75,7 +76,7 @@ export function makeOffline(resolve: Resolve, forget: Forget): OfflineBackend {
               url: stream.url,
               ext: stream.mime.startsWith("audio/webm") ? "fmkw" : "fmka",
               volume,
-              userAgent: navigator.userAgent,
+              userAgent: agentForUrl(stream.url),
             });
             const old = entries.get(track.id);
             if (old && old.path !== path) await Files.remove({ path: old.path }).catch(() => {});

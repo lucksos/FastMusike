@@ -29,6 +29,26 @@ export function setAudioEngine(engine: AudioEngine) {
   }
 }
 
+/** Client name ("VISIONOS") -> the browser identity that client presents (filled once youtubei.js has loaded). */
+let clientAgents: Record<string, string> = {};
+
+/** Streams are fetched with the identity of the client that asked for them (see MusikeAudioPlugin.agentFor). */
+export function setClientAgents(agents: Record<string, string>) {
+  clientAgents = agents;
+  if (Capacitor.getPlatform() === "android") void Audio.command({ cmd: "agents", clientAgents: agents });
+}
+
+/** The identity to fetch a stream URL with (offline downloads): its client's, else the WebView's. */
+export function agentForUrl(url: string): string {
+  try {
+    const client = new URL(url).searchParams.get("c");
+    if (client && clientAgents[client]) return clientAgents[client];
+  } catch {
+    /* not a URL */
+  }
+  return navigator.userAgent;
+}
+
 /** The bridge NativeAudio posts to, or null to use a plain <audio>. */
 export function androidAudioBridge(): { postMessage(message: unknown): void } | null {
   if (Capacitor.getPlatform() !== "android" || audioEngine() !== "native") return null;

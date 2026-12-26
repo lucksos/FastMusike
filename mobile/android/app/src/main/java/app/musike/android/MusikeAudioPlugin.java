@@ -14,6 +14,8 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -24,6 +26,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
 import org.json.JSONObject;
 
 /**
@@ -55,6 +61,12 @@ public class MusikeAudioPlugin extends Plugin {
     private final Handler main = new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private String userAgent;
+    /**
+     * The browser identity each YouTube client presents ("VISIONOS" -> its user agent). A stream URL says which client
+     * asked for it (its c= parameter); it is fetched with that same identity, as on the computer: YouTube refuses the
+     * audio when the identity that plays differs from the one that asked ("YouTube stopped serving this track").
+     */
+    private final Map<String, String> clientAgents = new HashMap<>();
     private boolean readySent;
 
     private final Runnable ticker = new Runnable() {
@@ -79,6 +91,7 @@ public class MusikeAudioPlugin extends Plugin {
         double value = call.getDouble("value", 1.0);
         boolean flag = Boolean.TRUE.equals(call.getBoolean("value", false));
         String ua = call.getString("userAgent");
+        JSObject agents = call.getObject("clientAgents");
         String id = call.getString("id", "");
         JSObject meta = call.getObject("meta");
         JSArray items = call.getArray("items");
@@ -86,6 +99,13 @@ public class MusikeAudioPlugin extends Plugin {
         call.resolve();
         main.post(() -> {
             if (ua != null) userAgent = ua;
+            if (agents != null) {
+                for (Iterator<String> keys = agents.keys(); keys.hasNext(); ) {
+                    String key = keys.next();
+                    String value = agents.optString(key, "");
+                    if (!value.isEmpty()) clientAgents.put(key, value);
+                }
+            }
             switch (cmd) {
                 case "load":
                     load(url, id, meta);
@@ -140,12 +160,16 @@ public class MusikeAudioPlugin extends Plugin {
 
     private ExoPlayer player() {
         if (player != null) return player;
+        // No fixed user agent: each request gets one below (the client's for YouTube streams, the WebView's otherwise).
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000);
-        if (userAgent != null) http.setUserAgent(userAgent);
-        DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
+        ResolvingDataSource.Factory identified = new ResolvingDataSource.Factory(http, spec -> {
+            String agent = agentFor(spec.uri);
+            return agent == null ? spec : spec.withAdditionalHeaders(Collections.singletonMap("User-Agent", agent));
+        });
+        DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), identified);
         // Audio is small: keep plenty ahead (up to 2 minutes) so a slow moment on the network is never heard.
         DefaultLoadControl buffer = new DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 120_000, 1_500, 3_000).build();
         player = new ExoPlayer.Builder(getContext())
@@ -379,7 +403,9 @@ public class MusikeAudioPlugin extends Plugin {
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
             main.removeCallbacks(ticker);
-            emit("error", message(error.getErrorCodeName() + ": " + error.getMessage()));
+            JSObject data = message(error.getErrorCodeName() + ": " + error.getMessage());
+            data.put("reason", shortReason(error));
+            emit("error", data);
         }
     };
 
@@ -395,6 +421,28 @@ public class MusikeAudioPlugin extends Plugin {
 
     private static double seconds(long ms) {
         return ms == C.TIME_UNSET || ms < 0 ? 0 : ms / 1000.0;
+    }
+
+    /** The identity to fetch `uri` with: the asking client's for a YouTube stream, else the WebView's. */
+    private String agentFor(Uri uri) {
+        String client = null;
+        try {
+            client = uri.getQueryParameter("c");
+        } catch (UnsupportedOperationException ignored) {
+            // not a URL with a query (never the case for streams)
+        }
+        String agent = client == null ? null : clientAgents.get(client);
+        return agent != null ? agent : userAgent;
+    }
+
+    /** "403" for a refused stream, else the error's name (shown with the message, to tell causes apart). */
+    private static String shortReason(PlaybackException error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof HttpDataSource.InvalidResponseCodeException) {
+                return String.valueOf(((HttpDataSource.InvalidResponseCodeException) t).responseCode);
+            }
+        }
+        return error.getErrorCodeName();
     }
 
     private static JSObject message(String text) {

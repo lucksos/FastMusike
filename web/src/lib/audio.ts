@@ -39,6 +39,8 @@ interface NativePayload {
   duration?: number;
   buffered?: number;
   message?: string;
+  /** Why a stream failed, short: "403" (YouTube refused it) or the player's error name. */
+  reason?: string;
 }
 
 const nativeBridge: Bridge | null | undefined =
@@ -82,7 +84,7 @@ class NativeAudio extends EventTarget {
   readyState = 0;
   networkState = 0;
   playbackRate = 1;
-  error: { code: number; message: string } | null = null;
+  error: { code: number; message: string; reason?: string } | null = null;
   preload = "auto";
 
   constructor(
@@ -286,7 +288,7 @@ class NativeAudio extends EventTarget {
         this.dispatchEvent(new Event("ended"));
         break;
       case "error":
-        this.error = { code: 4, message: data.message ?? "Playback failed" };
+        this.error = { code: 4, message: data.message ?? "Playback failed", reason: data.reason };
         this.dispatchEvent(new Event("error"));
         break;
       default:

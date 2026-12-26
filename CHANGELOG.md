@@ -22,6 +22,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.36 — Android: "O YouTube parou de entregar esta faixa" (identidade do player)
+
+**Correções**
+- O player do Android passa a tocar cada música com a mesma identidade do cliente que pediu o link ao YouTube (o
+  VISIONOS se apresenta como Safari de Mac; o ANDROID_VR, como o app do Quest), como o PC já fazia. Antes, o link era
+  pedido como "Safari de Mac" e tocado como "navegador interno do Android"; o YouTube passou a recusar essa mistura.
+  Os downloads para ouvir offline usam a mesma identidade.
+- A mensagem "O YouTube parou de entregar esta faixa" mostra entre parênteses o motivo curto (por exemplo, "403"),
+  para diagnosticar mais rápido se voltar a acontecer.
+
 ## fast.35 — Android e iPhone: "O YouTube parou de entregar esta faixa"
 
 **Correções**

@@ -1,3 +1,4 @@
+import { Constants } from "youtubei.js";
 import type { Lang } from "./i18n.js";
 import { text, withClient } from "./search.js";
 
@@ -75,4 +76,16 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
     }
   }
   throw new Error(reason);
+}
+
+/**
+ * The browser identity each client presents to YouTube, by the name its stream URLs carry (c=VISIONOS...). The phone
+ * fetches a stream with the identity of the client that asked for it, as youtubei.js did when asking.
+ */
+export function clientUserAgents(): Record<string, string> {
+  const agents: Record<string, string> = {};
+  for (const c of Object.values(Constants.CLIENTS) as { NAME?: string; USER_AGENT?: string }[]) {
+    if (c.NAME && c.USER_AGENT) agents[c.NAME] = c.USER_AGENT;
+  }
+  return agents;
 }
