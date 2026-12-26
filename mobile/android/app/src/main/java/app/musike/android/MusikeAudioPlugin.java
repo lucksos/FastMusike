@@ -102,8 +102,8 @@ public class MusikeAudioPlugin extends Plugin {
             if (agents != null) {
                 for (Iterator<String> keys = agents.keys(); keys.hasNext(); ) {
                     String key = keys.next();
-                    String value = agents.optString(key, "");
-                    if (!value.isEmpty()) clientAgents.put(key, value);
+                    String agent = agents.optString(key, "");
+                    if (!agent.isEmpty()) clientAgents.put(key, agent);
                 }
             }
             switch (cmd) {
