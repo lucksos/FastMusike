@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, setPoTokenProvider, validClients, type DirectAudio } from "../../../server/src/directAudio";
-import { sessionPoToken } from "./potoken";
+import { pageAgent, pageAudio, sessionPoToken } from "./potoken";
 import { setClientAgents } from "./audio";
 import { msg, tr } from "../../../server/src/i18n";
 import { trackInfo } from "../../../server/src/playlist";
@@ -95,6 +95,29 @@ void fetchRemoteClients(REMOTE_KEY).then((remote) => {
   }
 });
 
+/**
+ * Android (apps with the hidden YouTube view): the song asked for from YouTube's own page, or null. Its stream is
+ * then fetched with that view's identity; streams from the app's own requests, with their client's.
+ */
+let agentsForPage = false;
+function useAgents(page: boolean) {
+  if (page === agentsForPage) return;
+  agentsForPage = page;
+  setClientAgents(page ? { ...clientUserAgents(), VISIONOS: pageAgent } : clientUserAgents());
+}
+
+async function resolveOnPage(id: string): Promise<DirectAudio | null> {
+  if (ios) return null;
+  const r = await pageAudio(id, getLang() === "pt-BR" ? "pt" : "en", config.location || "US");
+  if (!r) {
+    useAgents(false);
+    return null;
+  }
+  useAgents(true);
+  const expire = Number(new URL(r.url).searchParams.get("expire")) * 1000;
+  return { ...r, expiresAt: expire || Date.now() + 3 * 3600_000, client: "VISIONOS" };
+}
+
 /** iOS: the native resolver, or null to fall back to the in-app clients. */
 async function resolveOnIos(id: string): Promise<DirectAudio | null> {
   if (!nativeResolverAvailable()) return null;
@@ -115,7 +138,7 @@ async function resolveOnIos(id: string): Promise<DirectAudio | null> {
 }
 
 async function resolve(id: string): Promise<DirectAudio> {
-  const native = await resolveOnIos(id);
+  const native = (await resolveOnIos(id)) ?? (await resolveOnPage(id));
   if (native) {
     cache.set(id, native);
     return native;

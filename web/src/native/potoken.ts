@@ -58,6 +58,53 @@ async function nativeToken(visitor: string): Promise<string | undefined> {
   }
 }
 
+/** The identity the hidden YouTube view presents (MusikePoTokenPlugin.java): plain Chrome. Streams it asked for are fetched with it. */
+export const pageAgent = typeof navigator === "undefined" ? "" : navigator.userAgent.replace("; wv", "").replace(/Version\/\d+\.\d+ /, "");
+
+export interface PageAudio {
+  url: string;
+  mime: string;
+  title: string;
+  duration: number;
+}
+
+let pageFailedAt = 0;
+let pageSaid = "";
+
+/**
+ * A song asked for from inside the hidden YouTube view: the whole request made as a browser on youtube.com makes it.
+ * Null when that isn't possible (older app, the view still runs an older script, YouTube refused): the app's own
+ * request is used then.
+ */
+export async function pageAudio(id: string, hl: string, gl: string): Promise<PageAudio | null> {
+  if (!nativeMint || Date.now() - pageFailedAt < RETRY_AFTER) return null;
+  const say = (text: string) => {
+    if (text !== pageSaid) logPlayer(text);
+    pageSaid = text;
+  };
+  try {
+    const version = (await NativeMint.mint({ binding: "ver", script: mintScript })).token;
+    if (version !== "v2") {
+      pageFailedAt = Date.now();
+      say("página do YouTube: ainda com o código antigo. Feche o app por completo (tire dos recentes) e abra de novo.");
+      return null;
+    }
+    const answer = JSON.parse((await NativeMint.mint({ binding: `play:${JSON.stringify({ id, hl, gl })}`, script: mintScript })).token) as
+      | (PageAudio & { probe: (number | string)[]; error?: undefined })
+      | { error: string };
+    if (answer.error !== undefined) {
+      say(`página do YouTube: recusou (${answer.error})`);
+      return null;
+    }
+    say(`música pedida pela página do YouTube (teste do link: início ${answer.probe[0]}, depois de 1 MB ${answer.probe[1]})`);
+    return { url: answer.url, mime: answer.mime, title: answer.title, duration: answer.duration };
+  } catch (e) {
+    pageFailedAt = Date.now();
+    say(`página do YouTube falhou: ${(e as Error).message}`);
+    return null;
+  }
+}
+
 type Minter = { mintAsWebsafeString(binding: string): Promise<string> };
 /** The parts of a youtubei.js session used here. */
 interface Session {
