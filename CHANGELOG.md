@@ -19,6 +19,31 @@ Resumo por tema, depois o detalhe versão por versão:
 | Identificar música (Shazam) com bloco nos Ajustes rápidos | fast.10 |
 | Importar playlists (YouTube, Spotify, Google Takeout, CSV/M3U/TXT) | fast.11, fast.12 |
 | Sincronização entre aparelhos (Firebase, entrada por código) | fast.17, fast.30 |
+| Atualizações rápidas sem APK novo (Android) | fast.39 |
+
+---
+
+## fast.39 — Atualizações rápidas, fila maior com a tela apagada, registro do player
+
+**Novidades**
+- **Atualizações rápidas** (Android, Ajustes › Atualizações). As telas do app e o código que pega os áudios do
+  YouTube são arquivos web. Daqui para a frente, cada versão traz esses arquivos num pacote à parte, e o app baixa
+  sozinho, em segundo plano, e usa a partir da próxima vez que você abrir. Correções do YouTube chegam sem
+  reinstalar.
+  - O pacote é assinado com a mesma chave do APK, e o celular confere com o certificado do próprio app antes de usar.
+  - Se a versão nova não abrir direito (não avisa que abriu em 25 segundos na tela), o app volta sozinho para a
+    anterior e não tenta mais aquela versão.
+  - Quando a versão nova mexe na parte nativa (o que só um APK troca), o app avisa da atualização normal, como antes.
+  - Na tela: chave para desligar, "Aplicar agora" (recarrega na hora; só é oferecido sem música tocando) e
+    "Voltar para a versão do APK".
+  - Esta é a última versão que precisa ser instalada pelo APK para ter isso.
+- **Registro do player** (Ajustes, Android): o que o player fez nas últimas horas, junto com o que o player nativo
+  fez enquanto o app dormia. Serve para achar onde a música parou quando ela para sozinha. Botão para copiar.
+
+**Correções**
+- **Música parando depois de muitas faixas com a tela apagada.** O player nativo recebia só as 3 próximas músicas;
+  para continuar, a parte web do app precisava acordar, e o Android às vezes a deixa dormindo. Agora ele recebe as
+  10 próximas.
 
 ---
 

@@ -8,7 +8,7 @@ import { getLang, getT } from "../i18n";
 import { ApiError, type MusikeApi, type SyncBridge, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
-import { androidAudioBridge, audioEngine, setAudioEngine } from "./audio";
+import { androidAudioBridge, audioEngine, nativePlayerLog, setAudioEngine } from "./audio";
 import { androidDrive } from "./drive";
 import { androidIdentify, iosIdentify } from "./identify";
 import { Files, offlineUrl } from "./files";
@@ -168,6 +168,7 @@ export async function saveFile(name: string, text: string): Promise<boolean> {
 export const systemMedia = media;
 
 export { updater } from "./updater";
+export { webUpdates } from "./webUpdate";
 
 /** Offline songs and the Drive backup: FastMusike on Android and iPhone (MusikeFiles / MusikeGoogle, Java or Swift). */
 export const offline =
@@ -201,6 +202,8 @@ export const syncBridge: SyncBridge | null =
 
 export const audioBridge = androidAudioBridge();
 export const identify = ios ? iosIdentify() : androidIdentify;
+/** The native player's log, for Settings > Playback log (Android). */
+export const nativeLog: (() => Promise<string[]>) | null = android ? nativePlayerLog : null;
 export const audioEngineSetting = android ? { current: audioEngine(), set: setAudioEngine } : null;
 
 export const capabilities = { video: false, engineSettings: false, retryOnError: true };

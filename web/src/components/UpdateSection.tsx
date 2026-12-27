@@ -3,12 +3,15 @@ import { useT } from "../i18n";
 import { updater } from "../lib/api";
 import { cn } from "../lib/format";
 import { useUpdate } from "../stores/update";
+import { SwitchRow } from "./CustomizeSection";
 
 /** Settings > Updates: FastMusike's own updates from GitHub (Android only; nothing is shown elsewhere). */
 export function UpdateSection() {
   const t = useT();
   const { installed, status, info, progress, failure, check, install, openInBrowser } = useUpdate();
+  const { web, quickOn, quickStatus, quickProgress, quickFailure, setQuickOn, applyQuick, resetQuick } = useUpdate();
   if (!updater) return null;
+  const versionOf = (build: number) => (installed ? installed.replace(/fast\.\d+$/, `fast.${build}`) : `fast.${build}`);
 
   const busy = status === "checking" || status === "downloading" || status === "opening";
   const line =
@@ -77,6 +80,54 @@ export function UpdateSection() {
             {t.updates.check}
           </button>
         </div>
+        {web && (
+          <div className="-mx-4 mt-1 flex flex-col gap-2 border-t border-line pt-2">
+            <div className="px-1">
+              <SwitchRow label={t.updates.quickTitle} body={t.updates.quickBody} checked={quickOn} onChange={setQuickOn} />
+            </div>
+            <div className="flex flex-col gap-2 px-4">
+              {web.running > web.apk && (
+                <p className="text-xs text-fg-2">{t.updates.quickRunning(versionOf(web.running), `fast.${web.apk}`)}</p>
+              )}
+              {quickStatus === "fetching" && (
+                <>
+                  <p className="text-sm">{t.updates.quickFetching(Math.round(quickProgress * 100))}</p>
+                  <span className="h-1 overflow-hidden rounded-full bg-surface-4">
+                    <span className="block h-full w-full origin-left bg-accent" style={{ transform: `scaleX(${quickProgress})` }} />
+                  </span>
+                </>
+              )}
+              {quickStatus === "error" && quickFailure && <p className="text-sm text-danger">{t.updates.quickFailed(quickFailure)}</p>}
+              {web.ready > 0 && quickStatus !== "fetching" && (
+                <>
+                  <p className="text-sm">{t.updates.quickReady(versionOf(web.ready))}</p>
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void applyQuick()}
+                      className="h-9 self-start rounded-full bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-transform active:scale-95"
+                    >
+                      {t.updates.quickApply}
+                    </button>
+                    <span className="text-xs text-fg-2">{t.updates.quickApplyHint}</span>
+                  </div>
+                </>
+              )}
+              {(web.running > 0 || web.ready > 0) && (
+                <div className="flex flex-col gap-1 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => void resetQuick()}
+                    className="h-9 self-start rounded-full px-4 text-[13px] font-medium text-fg-2 ring-1 ring-line transition-colors hover:text-fg"
+                  >
+                    {t.updates.quickReset}
+                  </button>
+                  <span className="text-xs text-fg-2">{t.updates.quickResetHint}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

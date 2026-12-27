@@ -106,10 +106,45 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Quick update (the web files, signed with the APK's key)
+        env:
+          MUSIKE_KEYSTORE_PASSWORD: ${{ secrets.MUSIKE_KEYSTORE_PASSWORD }}
+          MUSIKE_KEY_ALIAS: ${{ secrets.MUSIKE_KEY_ALIAS }}
+          MUSIKE_KEY_PASSWORD: ${{ secrets.MUSIKE_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          {
+            public=mobile/android/app/src/main/assets/public
+            echo "$FAST_BUILD" > "$public/fastmusike-build.txt"
+            zip_name="FastMusike-web-${VERSION}.zip"
+            (cd "$public" && zip -qr -X "$GITHUB_WORKSPACE/release/$zip_name" .)
+            # The APK's private key, only for this signature (it never leaves the runner).
+            keytool -importkeystore -noprompt -srckeystore "$MUSIKE_KEYSTORE" -srcstorepass "$MUSIKE_KEYSTORE_PASSWORD" \
+              -srcalias "$MUSIKE_KEY_ALIAS" -srckeypass "${MUSIKE_KEY_PASSWORD:-$MUSIKE_KEYSTORE_PASSWORD}" \
+              -destkeystore "$RUNNER_TEMP/key.p12" -deststoretype PKCS12 -deststorepass quick-update -destkeypass quick-update
+            openssl pkcs12 -in "$RUNNER_TEMP/key.p12" -nocerts -nodes -passin pass:quick-update -out "$RUNNER_TEMP/key.pem"
+            openssl dgst -sha256 -sign "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/web.sig" "release/$zip_name"
+            # Check it the way the phone will, with the certificate inside the APK.
+            openssl pkcs12 -in "$RUNNER_TEMP/key.p12" -nokeys -clcerts -passin pass:quick-update | openssl x509 -pubkey -noout > "$RUNNER_TEMP/pub.pem"
+            openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature "$RUNNER_TEMP/web.sig" "release/$zip_name"
+            rm -f "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/key.p12"
+            requires=$(grep -oP 'NATIVE_API = \K\d+' mobile/android/app/src/main/java/app/musike/android/MusikeWebUpdatePlugin.java)
+            BUILD="$FAST_BUILD" VERSION="$VERSION" REQUIRES="$requires" FILE="$zip_name" \
+            SIZE=$(stat -c %s "release/$zip_name") SIG=$(base64 -w0 "$RUNNER_TEMP/web.sig") node -e '
+              const e = process.env;
+              const m = { build: +e.BUILD, version: e.VERSION, requires: +e.REQUIRES, file: e.FILE, size: +e.SIZE, signature: e.SIG };
+              require("fs").writeFileSync("release/FastMusike-web.json", JSON.stringify(m, null, 2) + "\n");
+              console.log(m.file, m.size, "bytes, needs native API", m.requires);
+            '
+          } 2>&1 | tee -a "$LOG"
+
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: release/FastMusike-${{ env.VERSION }}.apk
+          path: |
+            release/FastMusike-${{ env.VERSION }}.apk
+            release/FastMusike-web-${{ env.VERSION }}.zip
+            release/FastMusike-web.json
           retention-days: 3
 
       - name: Keep the failure log
@@ -243,7 +278,7 @@ jobs:
           merge-multiple: true
       - name: Publish the release
         run: |
-          files=("release/FastMusike-${VERSION}.apk")
+          files=("release/FastMusike-${VERSION}.apk" "release/FastMusike-web-${VERSION}.zip" "release/FastMusike-web.json")
           systems="Android"
           [ -f "release/FastMusike-Setup-${VERSION}.exe" ] && files+=("release/FastMusike-Setup-${VERSION}.exe") && systems="$systems, Windows"
           {

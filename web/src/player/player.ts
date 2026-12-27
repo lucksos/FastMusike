@@ -7,6 +7,7 @@ import type { Track } from "../lib/types";
 import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 import { toast } from "../stores/ui";
+import { logPlayer } from "../lib/playerLog";
 
 export type Repeat = "off" | "all" | "one";
 /** A code translated where it is shown (so switching languages updates it), or a server error already in the right language. */
@@ -95,7 +96,11 @@ const metaOf = (track: Track): SongMeta => ({
 });
 
 /** How many songs the native player gets ahead of time (Android): enough to play on for a while on its own. */
-const QUEUE_AHEAD = 3;
+/**
+ * Songs handed to the native player ahead of the current one: it goes on through them by itself even while Android
+ * keeps the app's JavaScript asleep with the screen off (3 was too few: playback stopped after a while).
+ */
+const QUEUE_AHEAD = 10;
 let pendingSeek = 0;
 let token = 0;
 let recordedToken = -1;
@@ -191,6 +196,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const s = get();
     const track = s.queue[index];
     if (!track) return;
+    logPlayer(`tocar ${track.id} "${track.title}" (${index + 1} de ${s.queue.length})`);
 
     // Video mode on a song: find its music video first, then load whichever fits.
     if (needsClipLookup(track, s.preferVideo)) {
@@ -258,6 +264,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const last = s.queue[s.index];
     if (!last) return;
     set({ status: "loading", statusText: "fetchingRadio" });
+    logPlayer("fim da fila: buscando rádio");
     try {
       const known = new Set(get().queue.map((t) => t.id));
       const more = (await api.radio(last.id)).filter((t) => !known.has(t.id)).slice(0, 25);
@@ -267,8 +274,10 @@ export const usePlayer = create<PlayerState>((set, get) => {
         original: st.original ? [...st.original, ...more] : null,
       }));
       toast(getT().player.radioContinuing(last.title));
+      logPlayer(`rádio: +${more.length} músicas`);
       load(get().index + 1);
-    } catch {
+    } catch (e) {
+      logPlayer(`rádio falhou: ${(e as Error).message} — parou`);
       set({ status: "paused", statusText: null });
       setProgress({ position: 0 });
     }
@@ -301,6 +310,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (s.index < s.queue.length - 1) return load(s.index + 1);
     if (s.repeat === "all" && s.queue.length) return load(0);
     if (s.autoRadio) return void continueWithRadio();
+    logPlayer("fim da fila (rádio automático desligado) — parou");
     set({ status: "paused" });
     setProgress({ position: 0 });
   }
@@ -316,10 +326,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
     set({ status: "error", statusText: { error: message } });
     const track = get().queue[get().index];
     failedInRow++;
+    logPlayer(`erro em ${track?.id}: ${message} (${failedInRow} seguidos)`);
     // Offline, or several in a row: skipping on would only mark the whole queue as unplayable. Stop and say so;
     // play tries this song again.
     if (!navigator.onLine || failedInRow >= MAX_FAILED_IN_ROW) {
       failedInRow = 0;
+      logPlayer(navigator.onLine ? "várias falhas seguidas — parou" : "sem internet — parou");
       toast(navigator.onLine ? getT().player.manyFailed : getT().player.offline, "error");
       return;
     }
@@ -413,6 +425,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     media.addEventListener("advanced", (e) => {
       if (!isActive()) return;
       const id = (e as CustomEvent<string>).detail;
+      logPlayer(`o player passou sozinho para ${id}`);
       queuedNext = null;
       const s = get();
       const ahead = upcomingIndices(s, QUEUE_AHEAD);
@@ -714,6 +727,7 @@ async function syncNext() {
   }
   if (mine !== token || queuedNext !== want) return;
   media.preloadQueue(songs);
+  logPlayer(`fila do player: ${songs.length} de ${tracks.length} próximas prontas`);
   if (songs.length < tracks.length) queuedNext = null; // try the rest again on the next change
 }
 

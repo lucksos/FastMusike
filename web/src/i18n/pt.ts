@@ -680,6 +680,15 @@ export const pt: Messages = {
     poweredBy: "Reconhecimento pelo Shazam",
   },
 
+  playerLog: {
+    title: "Registro do player",
+    body: "O que o player fez nas últimas horas: cada música, quando ele passou sozinho para a próxima, erros e quando o app dormiu e acordou. Se a música parar sozinha, copie e me mande: mostra onde parou. Fica só no aparelho.",
+    show: "Mostrar registro",
+    copy: "Copiar",
+    copied: "Registro copiado",
+    clear: "Limpar",
+    empty: "Nada registrado ainda.",
+  },
   updates: {
     title: "Atualizações",
     installed: (version) => `Versão instalada: ${version}`,
@@ -702,5 +711,20 @@ export const pt: Messages = {
     noBrowser: "Nenhum navegador encontrado para abrir o download.",
     toast: (version) => `FastMusike ${version} disponível`,
     whatsNew: "Novidades",
+    quickTitle: "Atualizações rápidas",
+    quickBody:
+      "Quando sai uma versão nova que não mexe na parte do app que só um APK troca, o FastMusike baixa sozinho, em segundo plano (alguns MB), e passa a usar na próxima vez que você abrir o app. É assim que as correções do YouTube chegam sem reinstalar. Se a versão nova não abrir direito, ele volta sozinho para a anterior.",
+    quickFetching: (percent) => `Baixando atualização rápida ${percent}%`,
+    quickReady: (version) => `${version} baixada: entra na próxima vez que você abrir o app.`,
+    quickApply: "Aplicar agora",
+    quickApplyHint: "Recarrega o app na hora (a música para por um instante).",
+    quickReadyToast: (version) => `Atualização ${version} pronta`,
+    quickDone: (version) => `FastMusike atualizado para ${version}, sem reinstalar`,
+    quickUndone: "A última atualização rápida não abriu direito. Voltei para a versão anterior.",
+    quickFailed: (reason) => `A atualização rápida falhou: ${reason}`,
+    quickRunning: (version, apk) => `Em uso: ${version} (atualização rápida sobre o APK ${apk}).`,
+    quickReset: "Voltar para a versão do APK",
+    quickResetHint: "Descarta as atualizações rápidas baixadas. Vale a partir da próxima vez que você abrir o app.",
+    quickResetDone: "Pronto. Na próxima vez que abrir o app, ele usa a versão do APK.",
   },
 };

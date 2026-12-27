@@ -19,7 +19,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MusikeGooglePlugin.class);
         registerPlugin(MusikeAudioPlugin.class);
         registerPlugin(MusikeIdentifyPlugin.class);
+        registerPlugin(MusikeWebUpdatePlugin.class);
+        // Quick updates: which web files this start serves (a downloaded build, or the APK's own).
+        MusikeWebUpdatePlugin.beforeStart(this);
         super.onCreate(savedInstanceState);
+        MusikeWebUpdatePlugin.afterStart(getBridge());
         // Draw behind the status and navigation bars on every Android version; the page pads itself
         // (env(safe-area-inset-*)) and the SystemBars plugin keeps the icons readable for the theme.
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
@@ -31,5 +35,17 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= 26) {
             getBridge().getWebView().setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        MusikeWebUpdatePlugin.resumed();
+    }
+
+    @Override
+    public void onPause() {
+        MusikeWebUpdatePlugin.paused();
+        super.onPause();
     }
 }

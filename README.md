@@ -53,6 +53,21 @@ aparelho envia no máximo 1.500 atualizações por dia, e há um orçamento de R
 e-mail em 50%, 90% e 100%. A configuração do Firebase que vai no app (`web/src/lib/cloud.ts`) não é segredo: o que
 protege os dados são as regras.
 
+## Atualizações no Android
+
+O app procura versão nova sozinho (ao abrir e a cada 2 horas de uso) em Ajustes › **Atualizações**. São dois tipos:
+
+- **Atualização rápida**: quando a versão nova só mexe nas telas e no código que pega os áudios do YouTube, o app
+  baixa um pacote pequeno em segundo plano e usa a partir da próxima vez que você abrir. Nada de instalar APK. O
+  pacote vem assinado com a chave do APK e o celular confere antes de usar. Se a versão nova não abrir direito, o
+  app volta sozinho para a anterior. Dá para desligar na mesma tela.
+- **Atualização completa (APK)**: quando a versão nova muda a parte nativa do app, ele avisa e instala o APK, como
+  sempre.
+
+Para quem mexe no código: aumente `NATIVE_API` em `MusikeWebUpdatePlugin.java` sempre que o código web novo depender
+de código nativo novo (um comando ou método de plugin que não existia). Os aparelhos com APK mais antigo passam a
+receber a atualização completa em vez da rápida.
+
 ## FastMusike no iPhone
 
 A Apple só deixa instalar apps pela App Store ou por lojas autorizadas, e as duas exigem conta de desenvolvedor paga.

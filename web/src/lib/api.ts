@@ -115,10 +115,14 @@ export const updater: Updater | null = desktopUpdater;
 
 /** Offline songs and the Google Drive backup exist only in the Android app (FastMusike). */
 export const offline: OfflineBackend | null = null;
+/** Quick updates of the web files (Android only: see native/webUpdate.ts). */
+export const webUpdates: typeof import("../native/webUpdate").webUpdates = null;
 
 /** A native audio player to use instead of <audio> (lib/audio.ts); only on phones. */
 export const audioBridge: { postMessage(message: unknown): void } | null = null;
 /** Choosing between the native player and the WebView's <audio> (Android only). */
+/** The native player's log (Android only). */
+export const nativeLog: (() => Promise<string[]>) | null = null;
 export const audioEngineSetting: { current: "native" | "webview"; set(engine: "native" | "webview"): void } | null = null;
 export const drive: DriveBackend | null = desktopDrive;
 /** Playlists in step between devices (Firebase, stores/sync.ts): FastMusike on Windows. */

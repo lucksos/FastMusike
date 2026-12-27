@@ -686,6 +686,15 @@ export const en = {
     poweredBy: "Recognition by Shazam",
   },
 
+  playerLog: {
+    title: "Playback log",
+    body: "What the player did in the last few hours: each song, when it moved on by itself, errors, and when the app slept and woke up. If the music stops on its own, copy it and send it over: it shows where it stopped. It stays on the device.",
+    show: "Show log",
+    copy: "Copy",
+    copied: "Log copied",
+    clear: "Clear",
+    empty: "Nothing logged yet.",
+  },
   updates: {
     title: "Updates",
     installed: (version: string) => `Installed version: ${version}`,
@@ -708,6 +717,21 @@ export const en = {
     noBrowser: "No browser found to open the download.",
     toast: (version: string) => `FastMusike ${version} is available`,
     whatsNew: "What's new",
+    quickTitle: "Quick updates",
+    quickBody:
+      "When a new version doesn't touch the part of the app only an APK can replace, FastMusike downloads it by itself in the background (a few MB) and uses it the next time you open the app. That's how YouTube fixes arrive without reinstalling. If the new version doesn't open properly, it goes back to the previous one on its own.",
+    quickFetching: (percent: number) => `Downloading quick update ${percent}%`,
+    quickReady: (version: string) => `${version} downloaded: it's used the next time you open the app.`,
+    quickApply: "Apply now",
+    quickApplyHint: "Reloads the app right away (the music stops for a moment).",
+    quickReadyToast: (version: string) => `Update ${version} is ready`,
+    quickDone: (version: string) => `FastMusike updated to ${version}, no reinstall needed`,
+    quickUndone: "The last quick update didn't open properly. Went back to the previous version.",
+    quickFailed: (reason: string) => `The quick update failed: ${reason}`,
+    quickRunning: (version: string, apk: string) => `In use: ${version} (quick update over APK ${apk}).`,
+    quickReset: "Go back to the APK's version",
+    quickResetHint: "Drops the downloaded quick updates. Takes effect the next time you open the app.",
+    quickResetDone: "Done. The next time you open the app, it uses the APK's version.",
   },
 };
 

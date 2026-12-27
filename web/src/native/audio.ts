@@ -13,6 +13,16 @@ const Audio = registerPlugin<{
   addListener(event: "event", fn: (e: { event: string; data?: Record<string, unknown> }) => void): Promise<unknown>;
 }>("MusikeAudio");
 
+/** The native player's own log (MusikeAudioPlugin.java): what it did while the app's JavaScript may have slept. */
+export async function nativePlayerLog(): Promise<string[]> {
+  if (Capacitor.getPlatform() !== "android") return [];
+  try {
+    return ((await (Audio as unknown as { journal(): Promise<{ lines: string[] }> }).journal()).lines ?? []);
+  } catch {
+    return []; // older app without it
+  }
+}
+
 export function audioEngine(): AudioEngine {
   try {
     return localStorage.getItem(KEY) === "webview" ? "webview" : "native";

@@ -26,7 +26,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Date;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -67,6 +71,29 @@ public class MusikeAudioPlugin extends Plugin {
      * audio when the identity that plays differs from the one that asked ("YouTube stopped serving this track").
      */
     private final Map<String, String> clientAgents = new HashMap<>();
+
+    /**
+     * What the player did, newest last (Settings > Playback log, with the app's own log): when a song stops after many
+     * played with the screen off, it shows whether the player ran out of queued songs and when the app answered.
+     */
+    private static final ArrayDeque<String> journal = new ArrayDeque<>();
+    private static final SimpleDateFormat clock = new SimpleDateFormat("dd/MM HH:mm:ss.SSS", Locale.ROOT);
+
+    private static synchronized void note(String text) {
+        journal.addLast(clock.format(new Date()) + " [player] " + text);
+        while (journal.size() > 300) journal.removeFirst();
+    }
+
+    @PluginMethod
+    public void journal(PluginCall call) {
+        JSArray lines = new JSArray();
+        synchronized (MusikeAudioPlugin.class) {
+            for (String line : journal) lines.put(line);
+        }
+        JSObject out = new JSObject();
+        out.put("lines", lines);
+        call.resolve(out);
+    }
     private boolean readySent;
 
     private final Runnable ticker = new Runnable() {
@@ -108,6 +135,7 @@ public class MusikeAudioPlugin extends Plugin {
             }
             switch (cmd) {
                 case "load":
+                    note("load " + id);
                     load(url, id, meta);
                     break;
                 case "play":
@@ -117,6 +145,7 @@ public class MusikeAudioPlugin extends Plugin {
                     }
                     break;
                 case "queue":
+                    note("queue " + (items == null ? 0 : items.length()) + " músicas depois de " + after);
                     setQueue(items, after);
                     break;
                 case "next":
@@ -452,6 +481,11 @@ public class MusikeAudioPlugin extends Plugin {
     }
 
     private void emit(String event, JSObject data) {
+        if (!"time".equals(event) && !"seeked".equals(event)) {
+            String detail = data.optString("id", data.optString("reason", ""));
+            int queued = player == null ? 0 : player.getMediaItemCount() - player.getCurrentMediaItemIndex() - 1;
+            note(event + (detail.isEmpty() ? "" : " " + detail) + " (na fila: " + queued + ")");
+        }
         JSObject out = new JSObject();
         out.put("event", event);
         out.put("data", data);

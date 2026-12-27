@@ -22,6 +22,7 @@ import { DevicesSection } from "./DevicesSection";
 import { DriveSection } from "./DriveSection";
 import { OfflineSection } from "./OfflineSection";
 import { UpdateSection } from "./UpdateSection";
+import { PlayerLogSection } from "./PlayerLogSection";
 
 function Segmented<T extends string>({
   label,
@@ -216,6 +217,8 @@ export function SettingsDialog() {
         <DriveSection />
 
         <BackupSection />
+
+        <PlayerLogSection />
 
         {capabilities.engineSettings && (
         <section className="flex flex-col gap-3">
