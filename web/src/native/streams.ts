@@ -103,7 +103,7 @@ let agentsForPage = false;
 function useAgents(page: boolean) {
   if (page === agentsForPage) return;
   agentsForPage = page;
-  setClientAgents(page ? { ...clientUserAgents(), VISIONOS: pageAgent } : clientUserAgents());
+  setClientAgents(page ? { ...clientUserAgents(), VISIONOS: pageAgent, TVHTML5_SIMPLY: pageAgent } : clientUserAgents());
 }
 
 async function resolveOnPage(id: string): Promise<DirectAudio | null> {
@@ -115,7 +115,7 @@ async function resolveOnPage(id: string): Promise<DirectAudio | null> {
   }
   useAgents(true);
   const expire = Number(new URL(r.url).searchParams.get("expire")) * 1000;
-  return { ...r, expiresAt: expire || Date.now() + 3 * 3600_000, client: "VISIONOS" };
+  return { ...r, expiresAt: expire || Date.now() + 3 * 3600_000 };
 }
 
 /** iOS: the native resolver, or null to fall back to the in-app clients. */

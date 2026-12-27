@@ -23,6 +23,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.51 — Modo reserva de pedir a música (TV_SIMPLY)
+
+**Novidades**
+- A página do YouTube agora tem dois modos de pedir cada música: VISIONOS e, se ele não servir, TV_SIMPLY. Um modo
+  só é usado se o link dele passar no teste (o começo e um trecho depois do primeiro megabyte respondem 200); um
+  modo que o YouTube fechar é pulado sozinho. O registro do player diz qual modo serviu e por que o outro não.
+- Depois de aplicar, feche o app por completo uma vez (o navegador invisível só pega o código novo assim).
+
+---
+
 ## fast.50 — Música pedida pela página do próprio YouTube (Android)
 
 **Correções**

@@ -85,48 +85,79 @@ async function status(url: string): Promise<number | string> {
   }
 }
 
+/**
+ * The ways of asking, in order. Each is only used if its link passes the test (the start and a piece after the first
+ * megabyte both answer 200), so a way YouTube closes is skipped by itself and the next one is tried.
+ */
+const MODES: { name: string; client: Record<string, string> }[] = [
+  {
+    name: "VISIONOS",
+    client: { clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1", osName: "visionOS", osVersion: "26.5.23O471" },
+  },
+  { name: "TV_SIMPLY", client: { clientName: "TVHTML5_SIMPLY", clientVersion: "1.0" } },
+];
+
 async function play(arg: string) {
   const { id, hl, gl } = JSON.parse(arg) as { id: string; hl: string; gl: string };
   const visitorId = await visitorData();
   const mint = await getMinter();
   const [session, content] = await Promise.all([mint.mintAsWebsafeString(visitorId), mint.mintAsWebsafeString(id)]);
-  const client = {
-    clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1",
-    osName: "visionOS", osVersion: "26.5.23O471", hl, gl, visitorData: visitorId,
-  };
-  const res = await fetch("/youtubei/v1/player?prettyPrint=false", {
-    method: "POST",
-    credentials: "omit",
-    headers: { "content-type": "application/json", "x-goog-visitor-id": visitorId },
-    body: JSON.stringify({ context: { client }, videoId: id, contentCheckOk: true, racyCheckOk: true, serviceIntegrityDimensions: { poToken: content } }),
-  });
-  const info = await res.json();
-  const state = info?.playabilityStatus?.status;
-  if (state !== "OK") {
-    visitor = null; // a refused identity isn't reused
-    return { error: String(info?.playabilityStatus?.reason || state || res.status) };
+  const tried: string[] = [];
+  for (const mode of MODES) {
+    try {
+      const res = await fetch("/youtubei/v1/player?prettyPrint=false", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "content-type": "application/json", "x-goog-visitor-id": visitorId },
+        body: JSON.stringify({
+          context: { client: { ...mode.client, hl, gl, visitorData: visitorId } },
+          videoId: id,
+          contentCheckOk: true,
+          racyCheckOk: true,
+          serviceIntegrityDimensions: { poToken: content },
+        }),
+      });
+      const info = await res.json();
+      const state = info?.playabilityStatus?.status;
+      if (state !== "OK") {
+        tried.push(`${mode.name}: ${String(info?.playabilityStatus?.reason || state || res.status).slice(0, 60)}`);
+        continue;
+      }
+      type Format = { url?: string; mimeType?: string; bitrate?: number; contentLength?: string };
+      const best = ((info.streamingData?.adaptiveFormats ?? []) as Format[])
+        .filter((f) => f.url && f.mimeType?.startsWith("audio/"))
+        .sort((a, b) => Number(b.mimeType!.startsWith("audio/mp4")) - Number(a.mimeType!.startsWith("audio/mp4")) || (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
+      if (!best?.url) {
+        tried.push(`${mode.name}: no plain audio link`);
+        continue;
+      }
+      const url = `${best.url}&pot=${encodeURIComponent(session)}`;
+      const length = Number(best.contentLength) || 0;
+      const later = length > 1_200_000 ? "1100000-1101023" : `${Math.max(0, length - 1024)}-${Math.max(0, length - 1)}`;
+      const probe = [await status(`${url}&range=0-1023`), await status(`${url}&range=${later}`)];
+      if (probe[0] !== 200 || probe[1] !== 200) {
+        tried.push(`${mode.name}: link test ${probe.join("/")}`);
+        continue;
+      }
+      return {
+        url,
+        mime: best.mimeType!.startsWith("audio/webm") ? "audio/webm" : "audio/mp4",
+        title: String(info.videoDetails?.title ?? ""),
+        duration: Number(info.videoDetails?.lengthSeconds) || 0,
+        probe,
+        mode: mode.name,
+        tried,
+      };
+    } catch (e) {
+      tried.push(`${mode.name}: ${String((e as Error).message).slice(0, 60)}`);
+    }
   }
-  type Format = { url?: string; mimeType?: string; bitrate?: number; contentLength?: string };
-  const best = ((info.streamingData?.adaptiveFormats ?? []) as Format[])
-    .filter((f) => f.url && f.mimeType?.startsWith("audio/"))
-    .sort((a, b) => Number(b.mimeType!.startsWith("audio/mp4")) - Number(a.mimeType!.startsWith("audio/mp4")) || (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
-  if (!best?.url) return { error: "no audio" };
-  const url = `${best.url}&pot=${encodeURIComponent(session)}`;
-  const length = Number(best.contentLength) || 0;
-  // Does YouTube serve it past the first megabyte? (two tiny requests; shown in the player's log)
-  const later = length > 1_200_000 ? "1100000-1101023" : `${Math.max(0, length - 1024)}-${Math.max(0, length - 1)}`;
-  const probe = [await status(`${url}&range=0-1023`), await status(`${url}&range=${later}`)];
-  return {
-    url,
-    mime: best.mimeType!.startsWith("audio/webm") ? "audio/webm" : "audio/mp4",
-    title: String(info.videoDetails?.title ?? ""),
-    duration: Number(info.videoDetails?.lengthSeconds) || 0,
-    probe,
-  };
+  visitor = null; // an identity nothing worked with isn't reused
+  return { error: tried.join(" | ") };
 }
 
 (globalThis as unknown as { __fmMint: (binding: string) => Promise<string> }).__fmMint = async (binding) => {
-  if (binding === "ver") return "v2";
+  if (binding === "ver") return "v3";
   if (binding.startsWith("play:")) return JSON.stringify(await play(binding.slice(5)));
   return (await getMinter()).mintAsWebsafeString(binding);
 };
