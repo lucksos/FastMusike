@@ -1,0 +1,108 @@
+import { logPlayer } from "../lib/playerLog";
+import { config } from "./shims/config";
+
+/**
+ * YouTube's proof-of-origin token, made on the phone the way YouTube's own web player makes it: its BotGuard check
+ * runs in the app's web view, YouTube answers with an integrity token (valid about 12 hours), and from it a token is
+ * minted for each visitor identity. Stream links carry it as `pot`.
+ *
+ * Why: at times (on 27/12/2026, for an afternoon) YouTube serves only the first megabyte of each song to clients
+ * that don't carry it, and the player gets "403" right away. With it the whole song comes. Tested side by side on
+ * the PC before shipping (tools/yt-probe/pot.ts).
+ *
+ * Best effort: if anything here fails the links go without it, as before.
+ */
+
+const REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
+const GOOG_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw";
+const GENERATE_IT = "https://www.youtube.com/api/jnn/v1/GenerateIT";
+/** Give up on a token after this long: the song shouldn't wait more for it. */
+const TIMEOUT = 20_000;
+/** After a failure, wait before trying again (no hammering YouTube). */
+const RETRY_AFTER = 10 * 60_000;
+
+type Minter = { mintAsWebsafeString(binding: string): Promise<string> };
+/** The parts of a youtubei.js session used here. */
+interface Session {
+  session: { context: { client: { visitorData?: string } } };
+  getAttestationChallenge(engagementType: "ENGAGEMENT_TYPE_UNBOUND"): Promise<unknown>;
+}
+
+let minter: { mint: Minter; expires: number } | null = null;
+let making: Promise<Minter | null> | null = null;
+let failedAt = 0;
+const tokens = new Map<string, string>();
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("could not load YouTube's check"));
+    document.head.appendChild(s);
+  });
+}
+
+function withTimeout<T>(job: Promise<T>): Promise<T> {
+  return Promise.race([job, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("took too long")), TIMEOUT))]);
+}
+
+async function makeMinter(yt: Session): Promise<Minter> {
+  const [{ BotGuardClient }, { WebPoMinter }] = await Promise.all([import("bgutils-js/botguard"), import("bgutils-js/webpo")]);
+  const challenge = (await yt.getAttestationChallenge("ENGAGEMENT_TYPE_UNBOUND")) as unknown as {
+    bg_challenge?: { program: string; global_name: string; interpreter_url: { private_do_not_access_or_else_trusted_resource_url_wrapped_value: string } };
+  };
+  const bg = challenge.bg_challenge;
+  if (!bg) throw new Error("no check from YouTube");
+  const src = bg.interpreter_url.private_do_not_access_or_else_trusted_resource_url_wrapped_value;
+  await loadScript(src.startsWith("//") ? `https:${src}` : src);
+  const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObject: globalThis });
+  const webPoSignalOutput: unknown[] = [];
+  const snapshot = await botguard.snapshot({ webPoSignalOutput } as never);
+  const res = await (config.fetch ?? fetch)(GENERATE_IT, {
+    method: "POST",
+    headers: { "content-type": "application/json+protobuf", "x-goog-api-key": GOOG_API_KEY, "x-user-agent": "grpc-web-javascript/0.1" },
+    body: JSON.stringify([REQUEST_KEY, snapshot]),
+  });
+  if (!res.ok) throw new Error(`YouTube answered ${res.status}`);
+  const answer = (await res.json()) as [string, number?];
+  if (!answer?.[0]) throw new Error("no integrity token");
+  const mint = (await WebPoMinter.create({ integrityToken: answer[0] } as never, webPoSignalOutput as never)) as Minter;
+  // Its lifetime in seconds (about 12 hours); renewed a little early.
+  const seconds = typeof answer[1] === "number" && answer[1] > 0 ? answer[1] : 6 * 3600;
+  minter = { mint, expires: Date.now() + seconds * 1000 - 10 * 60_000 };
+  tokens.clear();
+  logPlayer(`token antirrobô do YouTube gerado (vale ${Math.round(seconds / 3600)} h)`);
+  return mint;
+}
+
+/** The token for this session's visitor identity, or undefined if it can't be made now. */
+export async function sessionPoToken(yt: Session): Promise<string | undefined> {
+  const visitor = yt.session.context.client.visitorData;
+  if (!visitor || typeof document === "undefined") return undefined;
+  const known = tokens.get(visitor);
+  if (known && minter && minter.expires > Date.now()) return known;
+  let mint = minter && minter.expires > Date.now() ? minter.mint : null;
+  if (!mint) {
+    if (Date.now() - failedAt < RETRY_AFTER) return undefined;
+    making ??= withTimeout(makeMinter(yt))
+      .catch((e: Error) => {
+        failedAt = Date.now();
+        logPlayer(`token antirrobô falhou: ${e.message} (segue sem ele)`);
+        return null;
+      })
+      .finally(() => {
+        making = null;
+      });
+    mint = await making;
+    if (!mint) return undefined;
+  }
+  try {
+    const token = await mint.mintAsWebsafeString(visitor);
+    tokens.set(visitor, token);
+    return token;
+  } catch {
+    return undefined;
+  }
+}

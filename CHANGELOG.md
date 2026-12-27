@@ -23,6 +23,24 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.44 — Token antirrobô do YouTube no celular
+
+**Correções**
+- **403 em todas as músicas (27/12 à tarde).** Nessas horas o YouTube só entrega o primeiro megabyte de cada
+  música a quem não apresenta o token antirrobô (o "PO token"). O app passa a gerar esse token como o player web
+  do próprio YouTube gera: a verificação do YouTube (BotGuard) roda no navegador interno do app, o YouTube devolve
+  um token de integridade (vale umas 12 horas) e dele sai o token de cada sessão, anexado aos links das músicas.
+  Testado no PC antes: com o token, a música inteira vem; sem ele, só o primeiro megabyte.
+  - A primeira música depois de abrir o app pode demorar uns segundos a mais (é quando o token é gerado).
+  - Se a geração falhar, os links seguem sem token, como antes, e o app tenta de novo só depois de 10 minutos.
+  - O registro do player mostra quando o token foi gerado ou por que falhou.
+- Desfeita a mudança da fast.43 (a identidade de visitante da página inicial), que não ajudava e baixava a página
+  inteira do YouTube a cada sessão.
+
+Chega como atualização rápida para quem tem a fast.39 ou mais nova.
+
+---
+
 ## fast.43 — Identidade de visitante da página inicial (não resolveu o 403)
 
 **Mudanças**

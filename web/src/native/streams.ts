@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
-import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, validClients, type DirectAudio } from "../../../server/src/directAudio";
+import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, setPoTokenProvider, validClients, type DirectAudio } from "../../../server/src/directAudio";
+import { sessionPoToken } from "./potoken";
 import { setClientAgents } from "./audio";
 import { msg, tr } from "../../../server/src/i18n";
 import { trackInfo } from "../../../server/src/playlist";
@@ -46,6 +47,8 @@ let clients = storedClients();
 
 // The player and the downloads present the same identity as the client that asked for each stream.
 setClientAgents(clientUserAgents());
+// Stream links carry YouTube's proof-of-origin token, made in this web view (see potoken.ts).
+setPoTokenProvider(sessionPoToken);
 
 // ── Clients whose links stopped playing ─────────────────────────────────────────────────────────────────────────
 // YouTube sometimes hands out a client's links but refuses them when the player opens them ("YouTube stopped serving

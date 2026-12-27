@@ -1,4 +1,4 @@
-import { Constants } from "youtubei.js";
+import { Constants, type Innertube } from "youtubei.js";
 import type { Lang } from "./i18n.js";
 import { text, withClient } from "./search.js";
 
@@ -13,6 +13,15 @@ import { text, withClient } from "./search.js";
  */
 
 export const DEFAULT_CLIENTS = ["VISIONOS"];
+
+/**
+ * Where the app can make YouTube's proof-of-origin token for a session (the phone: web/src/native/potoken.ts), stream
+ * links carry it. Nothing sets it on the server, which uses yt-dlp.
+ */
+let poTokenFor: ((yt: Innertube) => Promise<string | undefined>) | null = null;
+export function setPoTokenProvider(provider: (yt: Innertube) => Promise<string | undefined>) {
+  poTokenFor = provider;
+}
 // FastMusike's own copy (lucksos/FastMusike), so switching clients doesn't depend on the original project.
 const REMOTE_CONFIG = "https://raw.githubusercontent.com/lucksos/FastMusike/main/mobile/streaming.json";
 
@@ -48,7 +57,12 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
   let reason = "";
   for (const client of clients) {
     try {
-      const info: any = await withClient((yt) => yt.getBasicInfo(id, { client: client as never }), lang);
+      let pot: string | undefined;
+      const info: any = await withClient(async (yt) => {
+        // Made once per session (a few seconds the first time), then reused.
+        pot = poTokenFor ? await poTokenFor(yt).catch(() => undefined) : undefined;
+        return yt.getBasicInfo(id, { client: client as never });
+      }, lang);
       const status = info.playability_status;
       if (status?.status && status.status !== "OK") {
         reason = text(status.reason) || reason;
@@ -63,8 +77,9 @@ export async function directAudio(id: string, clients: string[], lang?: Lang): P
       )[0];
       if (!best) continue;
       const expire = Number(new URL(best.url).searchParams.get("expire")) * 1000;
+      const url = pot && !best.url.includes("&pot=") ? `${best.url}&pot=${encodeURIComponent(pot)}` : best.url;
       return {
-        url: best.url,
+        url,
         mime: best.mime_type?.startsWith("audio/webm") ? "audio/webm" : "audio/mp4",
         title: info.basic_info?.title ?? "",
         duration: info.basic_info?.duration ?? 0,
