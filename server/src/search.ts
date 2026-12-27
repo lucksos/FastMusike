@@ -20,12 +20,34 @@ export function freshSession() {
   createdAt.clear();
 }
 
+const DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+
+/**
+ * A visitor identity as YouTube's own home page hands it out. Since December 2026 the one youtubei.js gets on its own
+ * (from /sw.js_data) is only good for the first megabyte of a VISIONOS stream: past that, and on the phone right
+ * away, YouTube answers 403. The home page's one plays whole files (tested side by side). Undefined if the page
+ * can't be read: youtubei.js then gets its own, as before.
+ */
+async function homeVisitorData(): Promise<string | undefined> {
+  try {
+    const res = await (config.fetch ?? fetch)("https://www.youtube.com/?hl=en&persist_hl=0", {
+      headers: { "user-agent": DESKTOP_UA, "accept-language": "en-US,en;q=0.9", accept: "text/html" },
+    });
+    const html = await res.text();
+    return /"VISITOR_DATA":"([^"]+)"/.exec(html)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
 function yt(hl: string): Promise<Innertube> {
   if (Date.now() - (createdAt.get(hl) ?? 0) > SESSION_FOR) clients.delete(hl);
   let client = clients.get(hl);
   if (!client) {
     createdAt.set(hl, Date.now());
-    client = Innertube.create({ retrieve_player: false, lang: hl, location: config.location, fetch: config.fetch }).catch((err) => {
+    client = homeVisitorData().then((visitor_data) =>
+      Innertube.create({ retrieve_player: false, lang: hl, location: config.location, fetch: config.fetch, visitor_data }),
+    ).catch((err) => {
       clients.delete(hl);
       throw err;
     });

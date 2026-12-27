@@ -23,6 +23,18 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.43 — A causa do 403: a identidade de visitante
+
+**Correções**
+- **"O YouTube parou de entregar esta faixa (403)" em todas as músicas.** Testado lado a lado no PC: a identidade de
+  visitante que a biblioteca do YouTube pega sozinha agora só vale para o primeiro megabyte de cada música (no
+  celular, o YouTube recusa já no começo). A que a página inicial do YouTube entrega toca a música inteira. O app
+  passa a pegar a identidade na página inicial, e volta ao jeito antigo se não conseguir ler a página.
+
+Chega como atualização rápida para quem tem a fast.39 ou mais nova.
+
+---
+
 ## fast.42 — "O YouTube parou de entregar esta faixa" (403) de novo
 
 **Correções**
