@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MusikeAudioPlugin.class);
         registerPlugin(MusikeIdentifyPlugin.class);
         registerPlugin(MusikeWebUpdatePlugin.class);
+        registerPlugin(MusikePoTokenPlugin.class);
         // Quick updates: which web files this start serves (a downloaded build, or the APK's own).
         MusikeWebUpdatePlugin.beforeStart(this);
         super.onCreate(savedInstanceState);

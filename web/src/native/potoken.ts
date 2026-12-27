@@ -1,4 +1,6 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { logPlayer } from "../lib/playerLog";
+import mintScript from "./inject/potMint.inject.js?raw";
 import { config } from "./shims/config";
 
 /**
@@ -22,6 +24,39 @@ const GENERATE_IT_GOOGLE = "https://jnn-pa.googleapis.com/$rpc/google.internal.w
 const TIMEOUT = 20_000;
 /** After a failure, wait before trying again (no hammering YouTube). */
 const RETRY_AFTER = 3 * 60_000;
+
+/**
+ * Android apps from fast.47 on: the check runs in a hidden web view on YouTube's own origin (MusikePoTokenPlugin.java),
+ * the only place it yields a real token. In this page (below) YouTube gives just a fallback that doesn't unlock streams.
+ */
+const NativeMint = registerPlugin<{ mint(options: { binding: string; script: string }): Promise<{ token: string }> }>("MusikePoToken");
+const nativeMint = Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("MusikePoToken");
+let nativeSaid = "";
+/** Minted tokens are reused for a few hours, then made again (they expire with YouTube's integrity token, ~12 h). */
+let nativeSince = 0;
+
+async function nativeToken(visitor: string): Promise<string | undefined> {
+  if (Date.now() - nativeSince > 6 * 3600_000) {
+    tokens.clear();
+    nativeSince = Date.now();
+  }
+  const known = tokens.get(visitor);
+  if (known) return known;
+  if (Date.now() - failedAt < RETRY_AFTER) return undefined;
+  try {
+    const { token } = await NativeMint.mint({ binding: visitor, script: mintScript });
+    if (tokens.size > 20) tokens.clear();
+    tokens.set(visitor, token);
+    if (nativeSaid !== "ok") logPlayer("token antirrobô do YouTube gerado (na página do YouTube)");
+    nativeSaid = "ok";
+    return token;
+  } catch (e) {
+    failedAt = Date.now();
+    logPlayer(`token antirrobô falhou: ${(e as Error).message} (segue sem ele)`);
+    nativeSaid = "";
+    return undefined;
+  }
+}
 
 type Minter = { mintAsWebsafeString(binding: string): Promise<string> };
 /** The parts of a youtubei.js session used here. */
@@ -143,6 +178,7 @@ async function integrityToken(snapshot: string): Promise<[string, number?]> {
 export async function sessionPoToken(yt: Session): Promise<string | undefined> {
   const visitor = yt.session.context.client.visitorData;
   if (!visitor || typeof document === "undefined") return undefined;
+  if (nativeMint) return nativeToken(visitor);
   const known = tokens.get(visitor);
   if (known && minter && minter.expires > Date.now()) return known;
   let mint = minter && minter.expires > Date.now() ? minter.mint : null;

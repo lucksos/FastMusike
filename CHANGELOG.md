@@ -23,6 +23,17 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.47 — Token antirrobô gerado na página do próprio YouTube (precisa do APK)
+
+**Correções**
+- O token reserva da fast.46 não liberou as músicas (403 continuou). A verificação do YouTube só dá o token de
+  verdade quando roda numa página do próprio YouTube, num navegador comum; dentro da página do app ela só dá o
+  reserva. O app agora abre um segundo navegador interno, invisível, em youtube.com, apresentando-se como Chrome
+  comum, e gera o token lá. No PC, esse mesmo código gerou o token de verdade.
+- **Precisa instalar o APK** (a parte nova é nativa). Quem ficar no APK antigo continua como na fast.46.
+
+---
+
 ## fast.46 — Token reserva do YouTube
 
 **Correções**
