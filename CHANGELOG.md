@@ -23,6 +23,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.40 — Primeira atualização rápida
+
+**Correções**
+- Ajustes › Atualizações: quando uma atualização rápida falha, a mensagem diz o motivo uma vez só (antes repetia
+  "Não foi possível baixar a atualização" dentro de "A atualização rápida falhou").
+
+Esta versão chega como atualização rápida para quem já tem a fast.39: sem instalar APK.
+
+---
+
 ## fast.39 — Atualizações rápidas, fila maior com a tela apagada, registro do player
 
 **Novidades**

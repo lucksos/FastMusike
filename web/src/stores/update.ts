@@ -177,7 +177,9 @@ async function quickCheck(manual: boolean): Promise<WebState | null> {
       toast(t.updates.quickReadyToast(manifest.version), "info", { label: t.updates.quickApply, run: () => void useUpdate.getState().applyQuick() });
     }
   } catch (e) {
-    useUpdate.setState({ quickStatus: "error", quickFailure: describe(e) });
+    // Shown after "The quick update failed:", so only the reason.
+    const reason = (e as { message?: string })?.message || getT().updates.failed;
+    useUpdate.setState({ quickStatus: "error", quickFailure: reason });
   }
   return web;
 }
