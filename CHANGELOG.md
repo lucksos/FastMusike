@@ -23,6 +23,18 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.45 — Token antirrobô: pedido com a identidade do celular
+
+**Correções**
+- No celular o YouTube rodava a verificação mas não devolvia o token de integridade ("no integrity token"). O pedido
+  do token saía dizendo ser um Chrome de Windows, enquanto a verificação tinha rodado no navegador do Android: agora
+  ele sai com a identidade do próprio navegador do app. Se o endereço do YouTube não der o token, o app tenta o
+  endereço do Google para o mesmo serviço.
+- Quando falha, o registro do player mostra a resposta do YouTube, para dar para ver o motivo.
+- Depois de uma falha, nova tentativa em 3 minutos (eram 10).
+
+---
+
 ## fast.44 — Token antirrobô do YouTube no celular
 
 **Correções**

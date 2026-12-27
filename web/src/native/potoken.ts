@@ -16,10 +16,12 @@ import { config } from "./shims/config";
 const REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
 const GOOG_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw";
 const GENERATE_IT = "https://www.youtube.com/api/jnn/v1/GenerateIT";
+/** The same service at Google's own address, asked straight from the web view if YouTube's address gives nothing. */
+const GENERATE_IT_GOOGLE = "https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT";
 /** Give up on a token after this long: the song shouldn't wait more for it. */
 const TIMEOUT = 20_000;
 /** After a failure, wait before trying again (no hammering YouTube). */
-const RETRY_AFTER = 10 * 60_000;
+const RETRY_AFTER = 3 * 60_000;
 
 type Minter = { mintAsWebsafeString(binding: string): Promise<string> };
 /** The parts of a youtubei.js session used here. */
@@ -60,14 +62,7 @@ async function makeMinter(yt: Session): Promise<Minter> {
   const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObject: globalThis });
   const webPoSignalOutput: unknown[] = [];
   const snapshot = await botguard.snapshot({ webPoSignalOutput } as never);
-  const res = await (config.fetch ?? fetch)(GENERATE_IT, {
-    method: "POST",
-    headers: { "content-type": "application/json+protobuf", "x-goog-api-key": GOOG_API_KEY, "x-user-agent": "grpc-web-javascript/0.1" },
-    body: JSON.stringify([REQUEST_KEY, snapshot]),
-  });
-  if (!res.ok) throw new Error(`YouTube answered ${res.status}`);
-  const answer = (await res.json()) as [string, number?];
-  if (!answer?.[0]) throw new Error("no integrity token");
+  const answer = await integrityToken(snapshot);
   const mint = (await WebPoMinter.create({ integrityToken: answer[0] } as never, webPoSignalOutput as never)) as Minter;
   // Its lifetime in seconds (about 12 hours); renewed a little early.
   const seconds = typeof answer[1] === "number" && answer[1] > 0 ? answer[1] : 6 * 3600;
@@ -75,6 +70,45 @@ async function makeMinter(yt: Session): Promise<Minter> {
   tokens.clear();
   logPlayer(`token antirrobô do YouTube gerado (vale ${Math.round(seconds / 3600)} h)`);
   return mint;
+}
+
+/**
+ * Trades BotGuard's answer for the integrity token. The request has to look like it comes from the browser that ran
+ * the check (this web view): its own User-Agent, from YouTube's page. Two routes; the reason for a failure is kept.
+ */
+async function integrityToken(snapshot: string): Promise<[string, number?]> {
+  const body = JSON.stringify([REQUEST_KEY, snapshot]);
+  const headers = { "content-type": "application/json+protobuf", "x-goog-api-key": GOOG_API_KEY, "x-user-agent": "grpc-web-javascript/0.1" };
+  const tried: string[] = [];
+  const attempts: [string, () => Promise<Response>][] = [
+    [
+      "youtube",
+      () =>
+        (config.fetch ?? fetch)(GENERATE_IT, {
+          method: "POST",
+          headers: { ...headers, "user-agent": navigator.userAgent, origin: "https://www.youtube.com", referer: "https://www.youtube.com/" },
+          body,
+        }),
+    ],
+    ["google", () => fetch(GENERATE_IT_GOOGLE, { method: "POST", headers, body, credentials: "omit" })],
+  ];
+  for (const [name, attempt] of attempts) {
+    try {
+      const res = await attempt();
+      const text = await res.text();
+      let answer: unknown;
+      try {
+        answer = JSON.parse(text);
+      } catch {
+        answer = null;
+      }
+      if (res.ok && Array.isArray(answer) && typeof answer[0] === "string" && answer[0]) return answer as [string, number?];
+      tried.push(`${name} ${res.status} ${text.slice(0, 80)}`);
+    } catch (e) {
+      tried.push(`${name} ${(e as Error).message.slice(0, 60)}`);
+    }
+  }
+  throw new Error(`no integrity token (snapshot ${snapshot.length} chars; ${tried.join(" | ")})`);
 }
 
 /** The token for this session's visitor identity, or undefined if it can't be made now. */
