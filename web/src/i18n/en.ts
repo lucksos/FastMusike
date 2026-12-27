@@ -172,6 +172,7 @@ export const en = {
     browserCantPlay: "The browser couldn't play this format.",
     serverDown: "Can't reach the Musike server. Is it running?",
     streamFailed: "YouTube stopped serving this track. Try it again in a moment.",
+    webviewRefused: "YouTube refuses songs played by the WebView. Switch to Native in Settings › Performance › Playback.",
     offline: "You're offline. Connect to the internet to play music.",
     manyFailed:
       "Several songs in a row didn't play, so I stopped rather than skip the whole queue. It's usually the connection or YouTube acting up: press play to try again.",
@@ -399,7 +400,7 @@ export const en = {
     playback: "Playback",
     playbackNative: "Native",
     playbackWebview: "WebView",
-    playbackBody: "Native plays the music outside the interface, without the small dropouts weak phones get. WebView is the original way, kept in case of trouble.",
+    playbackBody: "Native plays the music outside the interface, without the small dropouts weak phones get. WebView is the original way, kept in case of trouble, but since December 2026 YouTube refuses almost every song it plays: use Native.",
     playbackRestart: "Applies when FastMusike starts again.",
     restartNow: "Restart now",
     perfBody: (mode: "auto" | "lite" | "full", lowEnd: boolean): string =>

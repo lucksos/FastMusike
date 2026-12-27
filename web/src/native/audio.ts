@@ -36,6 +36,11 @@ let clientAgents: Record<string, string> = {};
 export function setClientAgents(agents: Record<string, string>) {
   clientAgents = agents;
   if (Capacitor.getPlatform() === "android") void Audio.command({ cmd: "agents", clientAgents: agents });
+  // iPhone: the player listens on the WebView's own message channel (MusikeAudio.swift).
+  (globalThis as { webkit?: { messageHandlers?: { musikeAudio?: { postMessage(m: unknown): void } } } }).webkit?.messageHandlers?.musikeAudio?.postMessage({
+    cmd: "agents",
+    clientAgents: agents,
+  });
 }
 
 /** The identity to fetch a stream URL with (offline downloads): its client's, else the WebView's. */

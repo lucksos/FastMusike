@@ -227,7 +227,8 @@ jobs:
           gh release upload ci-log "$RUNNER_TEMP/build-log-ios.txt" --clobber
 
   publish:
-    needs: [apk, windows, ios]
+    # Doesn't wait for the iPhone: GitHub's Macs can take a long time to be free. ios-attach adds the .ipa later.
+    needs: [apk, windows]
     # The Android app is released even when the Windows build failed.
     if: ${{ always() && needs.apk.result == 'success' }}
     runs-on: ubuntu-latest
@@ -245,7 +246,6 @@ jobs:
           files=("release/FastMusike-${VERSION}.apk")
           systems="Android"
           [ -f "release/FastMusike-Setup-${VERSION}.exe" ] && files+=("release/FastMusike-Setup-${VERSION}.exe") && systems="$systems, Windows"
-          [ -f "release/FastMusike-${VERSION}.ipa" ] && files+=("release/FastMusike-${VERSION}.ipa") && systems="$systems, iPhone"
           {
             echo "FastMusike ${VERSION} (${systems})."
             echo
@@ -255,6 +255,26 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "fast-${VERSION}" "${files[@]}" \
             --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
-          if [ "${{ needs.windows.result }}" = "success" ] && [ "${{ needs.ios.result }}" = "success" ]; then
+          if [ "${{ needs.windows.result }}" = "success" ]; then
             gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
           fi
+
+  ios-attach:
+    # The iPhone .ipa joins the release once its Mac build is done (the release itself is already out).
+    needs: [apk, ios, publish]
+    if: ${{ always() && needs.ios.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.apk.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios
+          path: release
+      - name: Add the .ipa to the release
+        run: |
+          gh release upload "fast-${VERSION}" release/FastMusike-${VERSION}.ipa --clobber --repo "$GITHUB_REPOSITORY"
+          notes="$(gh release view "fast-${VERSION}" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          printf '%s' "$notes" | sed "1s/)\./, iPhone)./" > "$RUNNER_TEMP/notes.md"
+          gh release edit "fast-${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --repo "$GITHUB_REPOSITORY"

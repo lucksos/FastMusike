@@ -22,6 +22,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.38 — iPhone e Android: identidade do player, aviso no modo WebView
+
+**Correções**
+- **iPhone**: a mesma correção da fast.37. O player toca cada música com a identidade do cliente que pediu o link
+  (antes, sempre como o app do YouTube para iPhone, mesmo quando o link vinha do VISIONOS).
+- **Android, motor WebView** (Ajustes › Desempenho › Reprodução): o YouTube passou a recusar as músicas tocadas por
+  ele, e a WebView não deixa escolher a identidade. Quando isso acontece, a mensagem agora diz para trocar para
+  "Nativa", e a explicação da opção avisa sobre isso.
+- Na tela cheia, a mensagem de erro aparece inteira, sem cortar o final.
+
 ## fast.37 — Android: "O YouTube parou de entregar esta faixa" (identidade do player)
 
 **Correções**

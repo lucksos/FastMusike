@@ -166,6 +166,7 @@ export const pt: Messages = {
     browserCantPlay: "O navegador não conseguiu reproduzir este formato.",
     serverDown: "Servidor do Musike inacessível. Ele está rodando?",
     streamFailed: "O YouTube parou de entregar esta faixa. Tente de novo daqui a pouco.",
+    webviewRefused: "O YouTube recusa as músicas tocadas pela WebView. Troque para Nativa em Ajustes › Desempenho › Reprodução.",
     offline: "Você está sem internet. Conecte-se para ouvir música.",
     manyFailed:
       "Várias músicas seguidas não tocaram, então parei para não pular a fila inteira. Costuma ser a conexão ou o YouTube instável: toque em play para tentar de novo.",
@@ -393,7 +394,7 @@ export const pt: Messages = {
     playback: "Reprodução",
     playbackNative: "Nativa",
     playbackWebview: "WebView",
-    playbackBody: "A nativa toca a música fora da interface, sem as pequenas falhas que aparecem em aparelhos fracos. A WebView é o jeito original, mantido para o caso de algum problema.",
+    playbackBody: "A nativa toca a música fora da interface, sem as pequenas falhas que aparecem em aparelhos fracos. A WebView é o jeito original, mantido para o caso de algum problema, mas desde dezembro de 2026 o YouTube recusa quase todas as músicas tocadas por ela: use a nativa.",
     playbackRestart: "Vale quando o FastMusike abrir de novo.",
     restartNow: "Reiniciar agora",
     perfBody: (mode, lowEnd) =>

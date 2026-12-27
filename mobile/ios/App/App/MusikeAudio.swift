@@ -49,6 +49,10 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
     private var player: AVPlayer?
     private var item: AVPlayerItem?
     private var knownDuration: Double?
+    /// The browser identity each YouTube client presents ("VISIONOS" -> its user agent), sent by the web app. A stream
+    /// is played with the identity of the client that asked for it (its URL's c= parameter): YouTube refuses the audio
+    /// when they differ.
+    private var clientAgents: [String: String] = [:]
     /// Set once the real end was reported, so a padded stream doesn't end a second time.
     private var ended = false
     private var ticker: Any?
@@ -107,6 +111,8 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         case "muted":
             muted = body["value"] as? Bool ?? false
             player?.isMuted = muted
+        case "agents":
+            if let agents = body["clientAgents"] as? [String: String] { clientAgents = agents }
         default:
             break
         }
@@ -203,6 +209,13 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         return URL(string: link)
     }
 
+    /// The identity to fetch a stream with: its client's (the URL's c=), else the YouTube iOS app's (the native resolver).
+    private func agent(for url: URL) -> String {
+        let client = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "c" }?.value
+        if let client, let agent = clientAgents[client] { return agent }
+        return "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"
+    }
+
     private func load(_ link: String, startAt: Double) {
         tearDown()
         guard !link.isEmpty, let url = resolve(link) else {
@@ -212,9 +225,7 @@ final class MusikeAudio: NSObject, WKScriptMessageHandler {
         let asset = url.isFileURL
             ? AVURLAsset(url: url)
             : AVURLAsset(url: url, options: [
-                "AVURLAssetHTTPHeaderFieldsKey": [
-                    "User-Agent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
-                ],
+                "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": agent(for: url)],
             ])
         let newItem = AVPlayerItem(asset: asset)
         knownDuration = Self.knownDurations[link] ?? (current?.url == link && (current?.duration ?? 0) > 0 ? current?.duration : nil)

@@ -151,7 +151,10 @@ export async function explainStreamError(url: string, reason?: string): Promise<
   const failed = reason ? `${getT().player.streamFailed} (${reason})` : getT().player.streamFailed;
   if (url.includes("/_fastmusike_offline_/")) return { message: failed };
   (await yt()).forgetUrl(url, true);
-  return { message: navigator.onLine ? failed : getT().player.offline };
+  if (!navigator.onLine) return { message: getT().player.offline };
+  // The WebView's own player can't present the identity YouTube expects (see MusikeAudioPlugin.agentFor).
+  if (android && audioEngine() === "webview") return { message: getT().player.webviewRefused };
+  return { message: failed };
 }
 
 /** Backups: Android's "Save as" (any folder, the SD card, a cloud drive's own picker); the share sheet on iOS. */
