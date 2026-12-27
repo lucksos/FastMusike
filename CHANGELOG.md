@@ -23,6 +23,19 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.50 — Música pedida pela página do próprio YouTube (Android)
+
+**Correções**
+- Com o token de verdade gerado (fast.49) o celular continuou levando 403, enquanto no PC, na mesma rede, o mesmo
+  pedido feito por um navegador tocava. A diferença que sobra é quem faz o pedido: no celular era a parte nativa do
+  app, com identidade de outro aparelho. Agora o pedido da música sai de dentro do navegador invisível aberto em
+  youtube.com (mesma origem, mesma identidade, com os dois tokens), e o player baixa o áudio com essa identidade.
+- O registro do player mostra o teste de cada link: o começo e um trecho depois do primeiro megabyte.
+- Se a página recusar ou falhar, o app usa o pedido antigo. Precisa do APK da fast.49 ou mais novo; depois de
+  aplicar esta atualização, feche o app por completo uma vez.
+
+---
+
 ## fast.47 — Token antirrobô gerado na página do próprio YouTube (precisa do APK)
 
 **Correções**
