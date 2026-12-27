@@ -23,15 +23,13 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.43 — A causa do 403: a identidade de visitante
+## fast.43 — Identidade de visitante da página inicial (não resolveu o 403)
 
-**Correções**
-- **"O YouTube parou de entregar esta faixa (403)" em todas as músicas.** Testado lado a lado no PC: a identidade de
-  visitante que a biblioteca do YouTube pega sozinha agora só vale para o primeiro megabyte de cada música (no
-  celular, o YouTube recusa já no começo). A que a página inicial do YouTube entrega toca a música inteira. O app
-  passa a pegar a identidade na página inicial, e volta ao jeito antigo se não conseguir ler a página.
-
-Chega como atualização rápida para quem tem a fast.39 ou mais nova.
+**Mudanças**
+- O app passa a pegar a identidade de visitante na página inicial do YouTube. O primeiro teste no PC indicava que
+  ela resolvia o 403, mas testes seguintes mostraram que não: desde 27/12 o YouTube só entrega o primeiro megabyte
+  de cada música aos clientes que o app usa sem token (VISIONOS, TV_SIMPLY, IOS, ANDROID_VR), seja qual for a
+  identidade.
 
 ---
 
