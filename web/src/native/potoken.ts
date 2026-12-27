@@ -62,7 +62,19 @@ async function makeMinter(yt: Session): Promise<Minter> {
   const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObject: globalThis });
   const webPoSignalOutput: unknown[] = [];
   const snapshot = await botguard.snapshot({ webPoSignalOutput } as never);
-  const answer = await integrityToken(snapshot);
+  let answer: [string, number?];
+  try {
+    answer = await integrityToken(snapshot);
+  } catch (e) {
+    if (!(e instanceof Fallback)) throw e;
+    const fallback = e.token;
+    const seconds = e.seconds > 0 ? e.seconds : 6 * 3600;
+    const mint: Minter = { mintAsWebsafeString: async () => fallback };
+    minter = { mint, expires: Date.now() + seconds * 1000 - 10 * 60_000 };
+    tokens.clear();
+    logPlayer(`YouTube não confiou na verificação deste aparelho: usando o token reserva dele (vale ${Math.round(seconds / 3600)} h)`);
+    return mint;
+  }
   const mint = (await WebPoMinter.create({ integrityToken: answer[0] } as never, webPoSignalOutput as never)) as Minter;
   // Its lifetime in seconds (about 12 hours); renewed a little early.
   const seconds = typeof answer[1] === "number" && answer[1] > 0 ? answer[1] : 6 * 3600;
@@ -76,6 +88,16 @@ async function makeMinter(yt: Session): Promise<Minter> {
  * Trades BotGuard's answer for the integrity token. The request has to look like it comes from the browser that ran
  * the check (this web view): its own User-Agent, from YouTube's page. Two routes; the reason for a failure is kept.
  */
+/** YouTube didn't trust the check and gave its fallback token instead (used as the token directly). */
+class Fallback extends Error {
+  constructor(
+    readonly token: string,
+    readonly seconds: number,
+  ) {
+    super("fallback token");
+  }
+}
+
 async function integrityToken(snapshot: string): Promise<[string, number?]> {
   const body = JSON.stringify([REQUEST_KEY, snapshot]);
   const headers = { "content-type": "application/json+protobuf", "x-goog-api-key": GOOG_API_KEY, "x-user-agent": "grpc-web-javascript/0.1" };
@@ -103,8 +125,14 @@ async function integrityToken(snapshot: string): Promise<[string, number?]> {
         answer = null;
       }
       if (res.ok && Array.isArray(answer) && typeof answer[0] === "string" && answer[0]) return answer as [string, number?];
+      // [integrity token, lifetime, refresh threshold, fallback token]: when the check isn't trusted, only the last
+      // comes. YouTube's own player then uses that one as its token as-is: so do we.
+      if (res.ok && Array.isArray(answer) && typeof answer[3] === "string" && answer[3]) {
+        throw new Fallback(answer[3], typeof answer[1] === "number" ? answer[1] : 0);
+      }
       tried.push(`${name} ${res.status} ${text.slice(0, 80)}`);
     } catch (e) {
+      if (e instanceof Fallback) throw e;
       tried.push(`${name} ${(e as Error).message.slice(0, 60)}`);
     }
   }

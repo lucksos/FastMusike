@@ -23,6 +23,15 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.46 — Token reserva do YouTube
+
+**Correções**
+- No celular o YouTube responde à verificação sem o token de integridade, só com o "token reserva" que ele dá
+  quando não confia no aparelho. O player do próprio YouTube usa esse reserva direto como token, e o app passa a
+  fazer o mesmo. O registro do player avisa quando isso acontece.
+
+---
+
 ## fast.45 — Token antirrobô: pedido com a identidade do celular
 
 **Correções**
