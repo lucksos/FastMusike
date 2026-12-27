@@ -39342,7 +39342,7 @@ ${getNsigProcessorFn(eval_args.n, eval_args.sp, eval_args.sig)}`;
       await loadScript(`https:${iurl}`);
       out.push("interpreter via script");
     }
-    const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObj: globalThis });
+    const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObject: globalThis });
     const webPoSignalOutput = [];
     const bgResponse = await botguard.snapshot({ webPoSignalOutput });
     const it = await fetch(buildURL("GenerateIT", true), {

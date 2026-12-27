@@ -29,7 +29,7 @@ export async function mint(yt: Innertube, out: string[]) {
   const iurl = bg.interpreter_url.private_do_not_access_or_else_trusted_resource_url_wrapped_value;
   try { const js = await (await fetch(`https:${iurl}`)).text(); new Function(js)(); out.push("interpreter via fetch"); }
   catch { await loadScript(`https:${iurl}`); out.push("interpreter via script"); }
-  const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObj: globalThis });
+  const botguard = await BotGuardClient.create({ program: bg.program, globalName: bg.global_name, globalObject: globalThis });
   const webPoSignalOutput: any[] = [];
   const bgResponse = await botguard.snapshot({ webPoSignalOutput });
   const it = await fetch(buildURL("GenerateIT", true), {
