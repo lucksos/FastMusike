@@ -7,10 +7,24 @@ import { ytdlpSearch } from "./ytdlp.js";
 
 // One session per language: YouTube Music words its own texts (genre names, artist bios) in the session's language.
 const clients = new Map<string, Promise<Innertube>>();
+const createdAt = new Map<string, number>();
+/**
+ * A session's visitor identity grows stale: on the phone the app stays open for days, and YouTube starts refusing
+ * the stream links it hands to an old one (403 when the player opens them). A fresh one every few hours.
+ */
+const SESSION_FOR = 3 * 3600_000;
+
+/** Drops every session: the next request starts a new one, with a new visitor identity from YouTube. */
+export function freshSession() {
+  clients.clear();
+  createdAt.clear();
+}
 
 function yt(hl: string): Promise<Innertube> {
+  if (Date.now() - (createdAt.get(hl) ?? 0) > SESSION_FOR) clients.delete(hl);
   let client = clients.get(hl);
   if (!client) {
+    createdAt.set(hl, Date.now());
     client = Innertube.create({ retrieve_player: false, lang: hl, location: config.location, fetch: config.fetch }).catch((err) => {
       clients.delete(hl);
       throw err;

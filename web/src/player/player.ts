@@ -348,21 +348,30 @@ export const usePlayer = create<PlayerState>((set, get) => {
     }
   }
 
-  // A stream URL that expired mid-song gets one fresh try from the same spot before giving up.
-  let retriedToken = -1;
+  // A stream that won't play gets fresh tries from the same spot before giving up: a new link from a new session,
+  // then (if that's refused too) from another client. Failing later in the song is usually just an expired link.
+  const RETRIES = 2;
+  let retrySong = "";
+  let retries = 0;
+  let retrying = -1;
 
   function onError(media: HTMLMediaElement) {
     const mine = token;
+    if (retrying === mine) return; // the media reports some errors twice
     const url = media.currentSrc || media.src;
-    if (capabilities.retryOnError && retriedToken !== mine) {
+    const song = get().queue[get().index]?.id ?? "";
+    if (song !== retrySong) {
+      retrySong = song;
+      retries = 0;
+    }
+    if (capabilities.retryOnError && retries < RETRIES) {
       const at = media.currentTime || progress().position;
-      // Refused before playing anything: that client's links don't work now, so the retry asks another one. Failing
-      // later in the song is usually just an expired link: a fresh one from the same client does.
-      retriedToken = mine; // one retry per song, even if the media reports the error twice
+      retries++;
+      retrying = mine;
+      logPlayer(`link recusado (${(media.error as { reason?: string } | null)?.reason ?? "?"}): nova tentativa ${retries} de ${RETRIES}`);
       void forgetStream(url, at < 1).then(() => {
         if (mine !== token) return;
         load(get().index, { startAt: at, autoplay: true });
-        retriedToken = token;
       });
       return;
     }

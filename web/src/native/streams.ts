@@ -3,7 +3,7 @@ import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, val
 import { setClientAgents } from "./audio";
 import { msg, tr } from "../../../server/src/i18n";
 import { trackInfo } from "../../../server/src/playlist";
-import { search } from "../../../server/src/search";
+import { freshSession, search } from "../../../server/src/search";
 import { rankFor } from "../lib/importList";
 import { getLang } from "../i18n";
 import { ApiError } from "../lib/apiTypes";
@@ -48,10 +48,14 @@ let clients = storedClients();
 setClientAgents(clientUserAgents());
 
 // ── Clients whose links stopped playing ─────────────────────────────────────────────────────────────────────────
-// YouTube sometimes still hands out a client's links but refuses them when the player opens them ("YouTube stopped
-// serving this track"). Such a client goes to the end of the list for a while, so the next try asks another one.
+// YouTube sometimes hands out a client's links but refuses them when the player opens them ("YouTube stopped serving
+// this track"). Since December 2026 that happens now and then to VISIONOS, and a fresh link from a new session
+// usually plays: so the first refusal only renews the session. A client refused again soon after goes to the end of
+// the list for a little while, so the next try asks another one.
 const SUSPECT_KEY = "musike:stream-suspect";
-const SUSPECT_FOR = 30 * 60_000;
+const SUSPECT_FOR = 10 * 60_000;
+const REFUSALS_WITHIN = 10 * 60_000;
+const refusedAt: Record<string, number> = {};
 const suspect: Record<string, number> = (() => {
   try {
     return JSON.parse(localStorage.getItem(SUSPECT_KEY) ?? "{}") as Record<string, number>;
@@ -215,13 +219,19 @@ export function resolveAudio(id: string): Promise<DirectAudio> {
 }
 
 /**
- * Forgets the stream behind a URL that wouldn't play, so the next try resolves a fresh one; the client that gave it
- * goes to the end of the list for a while (a link refused right away usually means YouTube closed that client).
+ * Forgets the stream behind a URL that wouldn't play, so the next try resolves a fresh one. A link refused right away
+ * also renews the YouTube session; a client refused twice in a few minutes goes to the end of the list for a while.
  */
 export function forgetUrl(url: string, refused = false) {
   for (const [id, r] of cache) {
     if (r.url !== url) continue;
     cache.delete(id);
-    if (refused && r.client) markSuspect(r.client);
+    if (!refused) continue;
+    freshSession();
+    if (r.client) {
+      const last = refusedAt[r.client] ?? 0;
+      refusedAt[r.client] = Date.now();
+      if (Date.now() - last < REFUSALS_WITHIN) markSuspect(r.client);
+    }
   }
 }

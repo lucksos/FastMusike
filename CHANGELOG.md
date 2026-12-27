@@ -23,6 +23,23 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.42 — "O YouTube parou de entregar esta faixa" (403) de novo
+
+**Correções**
+- **Músicas recusadas pelo YouTube (403) em sequência.** Desde o fim de dezembro o YouTube recusa de vez em quando
+  os links do cliente que o app usa (VISIONOS), e outros projetos viram o mesmo. O app tratava a primeira recusa
+  como "esse cliente parou" e passava 30 minutos pedindo a outro cliente, que também era recusado: várias músicas
+  falhavam e ele parava.
+  - Agora a primeira recusa renova a sessão com o YouTube (uma identidade de visitante nova) e pede um link novo.
+    A sessão também se renova sozinha a cada 3 horas: o app fica aberto dias no Android e ela envelhecia.
+  - Cada música ganha duas novas tentativas em vez de uma. Só um cliente recusado duas vezes em 10 minutos vai para
+    o fim da fila, e por 10 minutos.
+  - As tentativas aparecem no registro do player.
+
+Chega como atualização rápida para quem tem a fast.39 ou mais nova.
+
+---
+
 ## fast.41 — Primeira atualização rápida
 
 **Correções**
