@@ -23,13 +23,16 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
-## fast.40 — Primeira atualização rápida
+## fast.41 — Primeira atualização rápida
 
 **Correções**
 - Ajustes › Atualizações: quando uma atualização rápida falha, a mensagem diz o motivo uma vez só (antes repetia
   "Não foi possível baixar a atualização" dentro de "A atualização rápida falhou").
 
-Esta versão chega como atualização rápida para quem já tem a fast.39: sem instalar APK.
+- GitHub Actions: um build esperando um Mac livre (versão do iPhone) não segura mais os builds seguintes.
+
+Esta versão chega como atualização rápida para quem já tem a fast.39: sem instalar APK. (A fast.40 ficou presa na
+fila atrás do iPhone e sai depois, sem virar a versão mais recente.)
 
 ---
 

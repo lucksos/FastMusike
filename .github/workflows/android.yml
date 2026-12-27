@@ -37,9 +37,8 @@ on:
       - "mobile/streaming.json"
   workflow_dispatch:
 
-concurrency:
-  group: android-release
-  cancel-in-progress: false
+# No workflow-wide queue: a run waiting for one of GitHub's Macs (the iPhone build) used to hold every later run
+# back. Only publishing takes turns, and a run never makes an older build the latest release.
 
 permissions:
   contents: write
@@ -267,6 +266,9 @@ jobs:
     # The Android app is released even when the Windows build failed.
     if: ${{ always() && needs.apk.result == 'success' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: android-publish
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.apk.outputs.version }}
@@ -288,8 +290,13 @@ jobs:
             echo
             git log -1 --format=%B
           } > "$RUNNER_TEMP/notes.md"
+          # Only the newest build becomes "latest" (what the apps update to), even if an older run finishes later.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          latest_build=$(printf '%s' "$latest" | grep -oP 'fast\.\K\d+$' || echo 0)
+          mark="--latest"
+          [ "${latest_build:-0}" -gt "${VERSION##*fast.}" ] && mark="--latest=false"
           gh release create "fast-${VERSION}" "${files[@]}" \
-            --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            --target "$GITHUB_SHA" --title "FastMusike ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" $mark
           if [ "${{ needs.windows.result }}" = "success" ]; then
             gh release delete ci-log --yes --cleanup-tag 2>/dev/null || true
           fi
