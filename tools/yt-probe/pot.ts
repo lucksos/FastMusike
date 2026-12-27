@@ -63,3 +63,10 @@ export async function run(ids: string[], clients: string[]) {
   }
   return out;
 }
+
+export async function tokens() {
+  const out: string[] = [];
+  const base = await Innertube.create({ retrieve_player: false, fetch: plainFetch, lang: "pt", location: "BR" });
+  const { minter, visitorData, session } = await mint(base, out);
+  return { visitorData, session, minter, out };
+}

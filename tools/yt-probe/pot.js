@@ -21,7 +21,8 @@ var ytPot = (() => {
   var probe_exports = {};
   __export(probe_exports, {
     mint: () => mint,
-    run: () => run
+    run: () => run,
+    tokens: () => tokens
   });
 
   // node_modules/youtubei.js/dist/src/utils/Log.js
@@ -9508,7 +9509,7 @@ format:`, anonymisedFormat);
       comments.push(comment);
     };
   }
-  function pushToken(tokens, options) {
+  function pushToken(tokens2, options) {
     return function(type, start, end, loc) {
       const token = {
         token: type
@@ -9525,7 +9526,7 @@ format:`, anonymisedFormat);
       if (options.loc) {
         token.loc = loc;
       }
-      tokens.push(token);
+      tokens2.push(token);
     };
   }
   function parseSource(source, rawOptions = {}, context = 0) {
@@ -32511,9 +32512,9 @@ return process("${n || ""}", "${sp || ""}", "${s || ""}");`;
       this.AUTH_SERVER_TOKEN_URL = new URL("/o/oauth2/token", Constants_exports.URLS.YT_BASE);
       this.AUTH_SERVER_REVOKE_TOKEN_URL = new URL("/o/oauth2/revoke", Constants_exports.URLS.YT_BASE);
     }
-    async init(tokens) {
-      if (tokens) {
-        this.setTokens(tokens);
+    async init(tokens2) {
+      if (tokens2) {
+        this.setTokens(tokens2);
         if (this.shouldRefreshToken()) {
           await this.refreshAccessToken();
         }
@@ -32531,8 +32532,8 @@ return process("${n || ""}", "${sp || ""}", "${s || ""}");`;
       this.#session.emit("auth-pending", device_and_user_code);
       this.pollForAccessToken(device_and_user_code);
     }
-    setTokens(tokens) {
-      const tokensMod = tokens;
+    setTokens(tokens2) {
+      const tokensMod = tokens2;
       if (tokensMod.expires_in) {
         tokensMod.expiry_date = new Date(Date.now() + tokensMod.expires_in * 1e3).toISOString();
         delete tokensMod.expires_in;
@@ -32705,8 +32706,8 @@ return process("${n || ""}", "${sp || ""}", "${s || ""}");`;
         return false;
       return Date.now() > new Date(this.oauth2_tokens.expiry_date).getTime();
     }
-    validateTokens(tokens) {
-      return !(!tokens.access_token || !tokens.refresh_token || !tokens.expiry_date);
+    validateTokens(tokens2) {
+      return !(!tokens2.access_token || !tokens2.refresh_token || !tokens2.expiry_date);
     }
     get #http() {
       return this.#session.http;
@@ -39380,6 +39381,12 @@ ${getNsigProcessorFn(eval_args.n, eval_args.sp, eval_args.sig)}`;
       }
     }
     return out;
+  }
+  async function tokens() {
+    const out = [];
+    const base = await Innertube.create({ retrieve_player: false, fetch: plainFetch, lang: "pt", location: "BR" });
+    const { minter, visitorData, session } = await mint(base, out);
+    return { visitorData, session, minter, out };
   }
   return __toCommonJS(probe_exports);
 })();
