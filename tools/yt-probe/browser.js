@@ -38694,9 +38694,10 @@ ${getNsigProcessorFn(eval_args.n, eval_args.sp, eval_args.sig)}`;
       return "E";
     }
   }
-  async function run(ids, clients) {
+  async function run(ids, clients, opts = {}) {
     const out = [];
-    const yt = await Innertube.create({ retrieve_player: true, fetch: plainFetch, lang: "pt", location: "BR" });
+    if (opts.tv) Object.assign(Constants_exports.CLIENTS.TV, opts.tv);
+    const yt = await Innertube.create({ retrieve_player: true, fetch: plainFetch, lang: "pt", location: "BR", visitor_data: opts.visitorData });
     out.push(`player ${yt.session.player?.player_id} sts=${yt.session.player?.signature_timestamp}`);
     const tv = { ...Constants_exports.CLIENTS.TV };
     for (const name of clients) {

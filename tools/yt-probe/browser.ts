@@ -38,9 +38,10 @@ async function status(url: string, range?: string, header?: string): Promise<str
   }
 }
 
-export async function run(ids: string[], clients: string[]) {
+export async function run(ids: string[], clients: string[], opts: { visitorData?: string; tv?: { VERSION?: string; USER_AGENT?: string } } = {}) {
   const out: string[] = [];
-  const yt = await Innertube.create({ retrieve_player: true, fetch: plainFetch, lang: "pt", location: "BR" });
+  if (opts.tv) Object.assign(Constants.CLIENTS.TV, opts.tv);
+  const yt = await Innertube.create({ retrieve_player: true, fetch: plainFetch, lang: "pt", location: "BR", visitor_data: opts.visitorData });
   out.push(`player ${yt.session.player?.player_id} sts=${yt.session.player?.signature_timestamp}`);
   const tv = { ...Constants.CLIENTS.TV };
   for (const name of clients) {
