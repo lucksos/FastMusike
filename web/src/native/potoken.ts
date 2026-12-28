@@ -84,7 +84,7 @@ export async function pageAudio(id: string, hl: string, gl: string): Promise<Pag
   };
   try {
     const version = (await NativeMint.mint({ binding: "ver", script: mintScript })).token;
-    if (version !== "v4") {
+    if (version !== "v5") {
       pageFailedAt = Date.now();
       say("página do YouTube: ainda com o código antigo. Feche o app por completo (tire dos recentes) e abra de novo.");
       return null;
@@ -93,17 +93,29 @@ export async function pageAudio(id: string, hl: string, gl: string): Promise<Pag
       | (PageAudio & { probe: (number | string)[]; mode: string; tried: string[]; error?: undefined })
       | { error: string };
     if (answer.error !== undefined) {
-      say(`página do YouTube: recusou (${answer.error})`);
+      pageSaid = "";
+      logPlayer(`página do YouTube: ${id} recusada (${answer.error})`);
       return null;
     }
     const skipped = answer.tried.length ? `; antes: ${answer.tried.join(" | ")}` : "";
-    say(`música pedida pela página do YouTube, ${answer.mode} (teste do link: início ${answer.probe[0]}, depois de 1 MB ${answer.probe[1]}${skipped})`);
+    // Every song is logged (not only changes): the log then shows which way each link came.
+    pageSaid = "";
+    logPlayer(`página do YouTube: ${id} ok, ${answer.mode} (teste ${answer.probe.join("/")}${skipped})`);
     return { url: answer.url, mime: answer.mime, title: answer.title, duration: answer.duration };
   } catch (e) {
     pageFailedAt = Date.now();
     say(`página do YouTube falhou: ${(e as Error).message}`);
     return null;
   }
+}
+
+/** The player was refused a link that came from the page: its identity is dropped, the next request gets a new one. */
+export function dropPageIdentity() {
+  if (!nativeMint) return;
+  void NativeMint.mint({ binding: "drop", script: mintScript }).then(
+    () => logPlayer("página do YouTube: identidade descartada (o player levou 403)"),
+    () => undefined,
+  );
 }
 
 type Minter = { mintAsWebsafeString(binding: string): Promise<string> };

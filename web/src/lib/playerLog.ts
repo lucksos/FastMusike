@@ -4,7 +4,7 @@
  * was asleep, and when the app woke up and answered. Nothing leaves the device unless the person copies it.
  */
 const KEY = "musike:player-log";
-const MAX = 300;
+const MAX = 600;
 
 let lines: string[] = (() => {
   try {

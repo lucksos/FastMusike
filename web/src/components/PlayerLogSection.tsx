@@ -20,7 +20,7 @@ export function PlayerLogSection() {
   const load = async () => {
     const all = [...playerLog(), ...(await nativeLog!())];
     all.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0));
-    setLines(all.slice(-400));
+    setLines(all.slice(-800));
   };
 
   const copy = async () => {

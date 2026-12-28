@@ -23,6 +23,21 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.53 — Identidade que estraga no meio do uso
+
+**Correções** (do registro de 28/12, 11:33–11:38: uma música levou 403 no player com o teste do link dizendo 200/200)
+- **O teste do link agora inclui o pedido que o player faz** (o arquivo inteiro), além do começo e do trecho depois
+  de 1 MB. Era esse pedido que o YouTube recusava sem os outros dois acusarem.
+- **Quando o player leva 403 num link da página, a identidade é descartada** e a nova tentativa já sai com outra.
+- **Uma música por vez.** O player pede as 10 próximas de uma vez; a página atendia todas juntas, numa rajada de
+  pedidos (foi quando os testes voltaram sem resposta, "E/E"). Agora atende em fila: 10 músicas em uns 5 segundos.
+- Um teste sem resposta é repetido uma vez, e só conta como recusa se nem o começo vier.
+- O registro mostra o resultado de cada música pedida pela página (antes só mostrava quando mudava, e escondia por
+  qual caminho um link tinha vindo). O registro guarda o dobro de linhas.
+- Depois de aplicar, feche o app por completo uma vez.
+
+---
+
 ## fast.52 — A causa de verdade do 403: a identidade de visitante sorteada
 
 **Correções**
