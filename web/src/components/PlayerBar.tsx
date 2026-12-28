@@ -6,6 +6,7 @@ import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, SaveButton, Scrubber, Transport, Volume } from "./Controls";
 import { IconButton } from "./IconButton";
+import { DeviceButton, RemoteStrip } from "./RemoteControl";
 
 /** Desktop and tablet player: a floating island under the content. */
 export function PlayerBar() {
@@ -20,6 +21,7 @@ export function PlayerBar() {
 
   return (
     <div className="island shrink-0">
+      <RemoteStrip className="mb-1" />
       <div className="island-core grid h-[84px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-3 lg:px-4">
         <div className="flex min-w-0 items-center gap-3">
           {track ? (
@@ -69,6 +71,7 @@ export function PlayerBar() {
           >
             <SidebarSimpleIcon size={18} mirrored />
           </IconButton>
+          <DeviceButton />
           <Volume className="max-lg:hidden" />
           <IconButton label={t.player.shortcuts} size="sm" onClick={() => setShortcutsOpen(true)} className="max-xl:hidden">
             <KeyboardIcon size={18} />

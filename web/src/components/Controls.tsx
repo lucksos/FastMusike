@@ -21,6 +21,7 @@ import { capabilities } from "../lib/api";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlayer, useProgress } from "../player/player";
+import { useControl } from "../stores/control";
 import { favoriteIds, useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { IconButton, PlayDisc } from "./IconButton";
@@ -126,7 +127,8 @@ export function Scrubber({ touch = false, className }: { touch?: boolean; classN
   );
 }
 
-export function Volume({ className }: { className?: string }) {
+/** `wide`: across the whole width (the phone's full-screen player). */
+export function Volume({ className, wide = false }: { className?: string; wide?: boolean }) {
   const t = useT();
   const volume = usePlayer((s) => s.volume);
   const muted = usePlayer((s) => s.muted);
@@ -139,7 +141,7 @@ export function Volume({ className }: { className?: string }) {
       <IconButton label={muted ? t.player.unmute : t.player.mute} size="sm" onClick={toggleMute}>
         <Glyph size={18} />
       </IconButton>
-      <Slider label={t.player.volume} value={level} max={1} step={0.05} live onChange={setVolume} valueText={(v) => `${Math.round(v * 100)}%`} className="w-24" />
+      <Slider label={t.player.volume} value={level} max={1} step={0.05} live onChange={setVolume} valueText={(v) => `${Math.round(v * 100)}%`} showThumb={wide} className={wide ? "flex-1" : "w-24"} />
     </div>
   );
 }
@@ -190,8 +192,9 @@ export function ModeSwitch({ className }: { className?: string }) {
   const quality = usePlayer((s) => s.quality);
   const setQuality = usePlayer((s) => s.setQuality);
   const showingVideo = usePlayer((s) => s.mediaKind === "video");
+  const controlling = useControl((s) => s.target !== null);
   // The Android app plays audio only for now.
-  if (!capabilities.video) return null;
+  if (!capabilities.video || controlling) return null; // another device's screen isn't here
 
   const seg = (on: boolean) =>
     cn(

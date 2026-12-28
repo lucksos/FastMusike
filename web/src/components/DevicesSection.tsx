@@ -5,6 +5,7 @@ import {
   CheckCircleIcon,
   DesktopIcon,
   DevicesIcon,
+  GameControllerIcon,
   PlayCircleIcon,
   PlusIcon,
   SignOutIcon,
@@ -16,7 +17,9 @@ import { useT } from "../i18n";
 import { syncBridge } from "../lib/api";
 import { cn } from "../lib/format";
 import type { Track } from "../lib/types";
+import { useControl } from "../stores/control";
 import { useSync } from "../stores/sync";
+import { useUi } from "../stores/ui";
 
 /**
  * Settings > Devices and sync (FastMusike apps): the library of devices on Firebase. Not in one yet: create it here,
@@ -26,6 +29,8 @@ import { useSync } from "../stores/sync";
 export function DevicesSection() {
   const t = useT();
   const s = useSync();
+  const allowed = useControl((c) => c.allowed);
+  const setAllowed = useControl((c) => c.setAllowed);
   const [deviceName, setDeviceName] = useState("");
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null); // uid to remove, or "leave"
@@ -317,6 +322,33 @@ export function DevicesSection() {
                   <span className="mt-1 block text-xs text-fg-2">{t.sync.handoffBody}</span>
                 </span>
                 {toggle(s.handoff, s.setHandoff)}
+              </label>
+            </div>
+
+            {/* Remote control: both directions. */}
+            <div className={block}>
+              <h4 className={heading}>
+                <GameControllerIcon size={16} className="text-accent-text" /> {t.control.sectionTitle}
+              </h4>
+              <p className="text-xs text-fg-2">{t.control.sectionBody}</p>
+              {s.members.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    useUi.getState().setSettingsOpen(false);
+                    useControl.getState().setOpen(true);
+                  }}
+                  className={cn(button, "self-start text-fg")}
+                >
+                  {t.control.title}
+                </button>
+              )}
+              <label className="flex cursor-pointer items-start justify-between gap-3">
+                <span>
+                  <span className="block text-sm font-medium">{t.control.allow}</span>
+                  <span className="block text-xs text-fg-2">{t.control.allowBody}</span>
+                </span>
+                {toggle(allowed, setAllowed)}
               </label>
             </div>
 

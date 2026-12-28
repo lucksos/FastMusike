@@ -1,5 +1,5 @@
 import { getLang, getT, isLang, useI18n } from "../i18n";
-import { usePlayer } from "../player/player";
+import { localPlayer, usePlayer } from "../player/player";
 import { cleanAppearance, currentAppearance, useAppearance, type Appearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 import { useIdentify } from "../stores/identify";
@@ -50,7 +50,7 @@ export function missingOffline(backup: Backup): Track[] {
 
 export async function createBackup(): Promise<Backup> {
   const library = await api.library();
-  const p = usePlayer.getState();
+  const p = localPlayer();
   return {
     format: "musike-backup",
     version: 1,

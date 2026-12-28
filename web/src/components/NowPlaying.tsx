@@ -14,11 +14,13 @@ import { cn } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer, useStatusText } from "../player/player";
 import { useLite } from "../stores/appearance";
+import { useControl } from "../stores/control";
 import { useUi, type PanelTab } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, SaveButton, Scrubber, Transport } from "./Controls";
 import { IconButton } from "./IconButton";
 import { QueueList } from "./Queue";
+import { DeviceButton, RemoteStrip, SheetVolume } from "./RemoteControl";
 import { SourceLine, useSourceLine } from "./SourceLine";
 import { SLOT, VideoSlot } from "./Video";
 
@@ -243,6 +245,8 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
   const [view, setView] = useState<"player" | "queue">("player");
   // The line above the cover takes its height from the cover, so short screens still fit everything.
   const hasSource = useSourceLine() !== null;
+  // Controlling another device adds its name and the volume: a smaller cover makes room.
+  const controlling = useControl((s) => s.target !== null);
   const t = useT();
 
   return createPortal(
@@ -283,6 +287,7 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
                 <CaretDownIcon size={24} />
               </IconButton>
               <div className="mx-auto mt-0 h-1 w-10 rounded-full bg-fg-3/50" />
+              <DeviceButton size="md" />
               <IconButton
                 label={view === "queue" ? t.nowPlaying.backToPlayer : t.nowPlaying.showQueue}
                 active={view === "queue"}
@@ -293,6 +298,7 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
               </IconButton>
             </div>
 
+            <RemoteStrip className="shrink-0" />
             {view === "queue" ? (
               <div className="scroll-area -mx-3 flex-1 overflow-y-auto pb-6">
                 <QueueList onCloseSheet={onClose} />
@@ -301,12 +307,13 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
               <div className="flex flex-1 flex-col justify-evenly gap-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
                 <SourceLine onCloseSheet={onClose} className="-mb-2 justify-center py-1 text-center text-[13px]" />
                 <div className="touch-none" onPointerDown={(e) => drag.start(e)}>
-                  <Stage track={track} slot={SLOT.sheet} className={hasSource ? "max-w-[min(100%,41dvh)]" : "max-w-[min(100%,46dvh)]"} />
+                  <Stage track={track} slot={SLOT.sheet} className={controlling ? "max-w-[min(100%,32dvh)]" : hasSource ? "max-w-[min(100%,41dvh)]" : "max-w-[min(100%,46dvh)]"} />
                 </div>
                 <div className="flex flex-col gap-4">
                   <TrackHeading track={track} large />
                   <Scrubber touch />
                   <Transport big />
+                  <SheetVolume />
                   <ModeSwitch className="justify-center" />
                 </div>
               </div>

@@ -17,7 +17,7 @@ export type Status = "idle" | "loading" | "playing" | "paused" | "error";
 type Kind = "audio" | "video";
 type Quality = "sd" | "hd";
 
-interface PlayerState {
+export interface PlayerState {
   queue: Track[];
   /** Queue order before shuffle was turned on, restored when it is turned off. */
   original: Track[] | null;
@@ -105,6 +105,11 @@ const metaOf = (track: Track): SongMeta => ({
  */
 const QUEUE_AHEAD = 10;
 let pendingSeek = 0;
+/**
+ * Set while this device controls another one (stores/control.ts): the store shows the other device's player, and its
+ * actions go there. This device's own player waits, paused; `local` is how it was, to put back afterwards.
+ */
+let mirror: { local: PlayerState; position: number; since: number; onLocalStart: () => void } | null = null;
 let token = 0;
 let recordedToken = -1;
 
@@ -272,6 +277,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     try {
       const known = new Set(get().queue.map((t) => t.id));
       const more = (await api.radio(last.id)).filter((t) => !known.has(t.id)).slice(0, 25);
+      if (mirror) return;
       if (!more.length) throw new Error("empty");
       set((st) => ({
         queue: [...st.queue, ...more],
@@ -283,6 +289,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       load(get().index + 1);
     } catch (e) {
       logPlayer(`rádio falhou: ${(e as Error).message} — parou`);
+      if (mirror) return;
       set({ status: "paused", statusText: null });
       setProgress({ position: 0 });
     }
@@ -387,7 +394,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
   }
 
   function wire(media: HTMLMediaElement) {
-    const isActive = () => activeMedia() === media;
+    const isActive = () => !mirror && activeMedia() === media;
+    /**
+     * The music started here while controlling another device (the lock screen's or a headphone's play button, which
+     * the phone's own player answers): this device's player comes back. Right after taking control, it's only the
+     * echo of something from before.
+     */
+    const startedHere = () => {
+      if (mirror && activeMedia() === media && !media.paused && Date.now() - mirror.since > 1500) mirror.onLocalStart();
+    };
     media.addEventListener("loadedmetadata", () => {
       if (!isActive()) return;
       if (pendingSeek > 0) {
@@ -404,6 +419,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (isActive() && Number.isFinite(media.duration)) set({ duration: media.duration });
     });
     media.addEventListener("playing", () => {
+      startedHere();
       if (!isActive()) return;
       failedInRow = 0;
       set({ status: "playing", statusText: null });
@@ -437,6 +453,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     // button ("next" to a queued song, "previous" back to the one before). With the screen off these may arrive
     // several at once when the app wakes up; each one moves one step.
     media.addEventListener("advanced", (e) => {
+      startedHere();
       if (!isActive()) return;
       const id = (e as CustomEvent<string>).detail;
       logPlayer(`o player passou sozinho para ${id}`);
@@ -720,7 +737,7 @@ function upcomingIndices(s: PlayerState, count: number): number[] {
  */
 async function syncNext() {
   const media = audio as QueueingAudio;
-  if (!media.canQueueNext || !media.preloadQueue || !loaded || loaded.kind !== "audio") return;
+  if (mirror || !media.canQueueNext || !media.preloadQueue || !loaded || loaded.kind !== "audio") return;
   const s = usePlayer.getState();
   // Only once the current song is in the player: songs queued before its "load" would be wiped by it.
   if (s.status !== "playing" && s.status !== "paused") return;
@@ -759,6 +776,7 @@ function activeMediaElement(): HTMLMediaElement | null {
 
 /** The live position: the media element's own clock (the store may lag while the app is in the background). */
 function currentPosition(): number {
+  if (mirror) return progress().position;
   const media = activeMediaElement();
   const current = selectCurrent(usePlayer.getState());
   if (media && loaded?.id === current?.id && pendingSeek === 0 && media.readyState > 0) return media.currentTime;
@@ -767,6 +785,57 @@ function currentPosition(): number {
 
 /** The current position, for code outside React (keyboard shortcuts). */
 export const getPosition = () => currentPosition();
+
+const ACTIONS = [
+  "playList", "playFrom", "playTrack", "playNext", "addToQueue", "removeAt", "jumpTo", "clearUpcoming", "startRadio",
+  "toggle", "next", "prev", "seek", "setVolume", "toggleMute", "toggleShuffle", "cycleRepeat", "setPreferVideo",
+  "setQuality", "setAutoRadio",
+] as const;
+export type PlayerActions = Pick<PlayerState, (typeof ACTIONS)[number]>;
+
+let leaving = false;
+export const isMirroring = () => mirror !== null || leaving;
+/** This device's own player, also while the store shows another device's. */
+export const localPlayer = (): PlayerState => mirror?.local ?? usePlayer.getState();
+
+/** Stops the music here, including a song still loading. */
+export function pauseHere() {
+  const position = currentPosition();
+  token++; // whatever was still loading here doesn't start any more
+  const playing = usePlayer.getState().status;
+  if (playing === "playing" || playing === "loading") usePlayer.setState({ status: "paused", statusText: null });
+  activeMediaElement()?.pause();
+  syncPlaybackState();
+  setProgress({ position });
+}
+
+/** The store becomes another device's player: `actions` go there, updateMirror() brings its state. */
+export function enterMirror(actions: PlayerActions, onLocalStart: () => void) {
+  if (mirror) leaveMirror();
+  pauseHere();
+  const { position } = progress();
+  persist();
+  mirror = { local: usePlayer.getState(), position, since: Date.now(), onLocalStart };
+  usePlayer.setState({ ...actions, original: null, mediaKind: "audio", preferVideo: false, videoNote: null, statusText: null });
+}
+
+export function updateMirror(state: Partial<PlayerState>, position?: number) {
+  if (!mirror) return;
+  usePlayer.setState(state);
+  if (position !== undefined) setProgress({ position, buffered: 0 });
+}
+
+/** Back to this device's own player, as it was (paused). */
+export function leaveMirror() {
+  if (!mirror) return;
+  const { local, position } = mirror;
+  mirror = null;
+  // Not news to anyone following the player: this device's music is where it was.
+  leaving = true;
+  usePlayer.setState(local, true);
+  leaving = false;
+  setProgress({ position, buffered: 0 });
+}
 
 /** Whether the track can be shown as video (art tracks are audio with a still image). */
 
@@ -780,6 +849,7 @@ let originalRef: Track[] | null = null;
 let lastSaved = "";
 
 function persist() {
+  if (mirror) return; // what's in the store is another device's
   const s = usePlayer.getState();
   if (s.queue !== queueRef || s.original !== originalRef) {
     queueRef = s.queue;
@@ -814,7 +884,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") return persist();
   // Back on screen: catch up with what played while the progress updates were paused.
   const media = activeMediaElement();
-  if (!media || loaded?.id !== selectCurrent(usePlayer.getState())?.id || pendingSeek > 0 || media.readyState === 0) return;
+  if (mirror || !media || loaded?.id !== selectCurrent(usePlayer.getState())?.id || pendingSeek > 0 || media.readyState === 0) return;
   setProgress({
     position: media.currentTime,
     buffered: media.buffered.length ? media.buffered.end(media.buffered.length - 1) : progress().buffered,
@@ -843,7 +913,7 @@ function setMetadata(track: Track) {
 /** The phone's notification and lock screen. A track that is loading is about to play, so it counts as playing:
  *  reporting a pause between tracks would let Android stop the app in the background. */
 function syncSystemMedia() {
-  if (!systemMedia) return;
+  if (!systemMedia || mirror) return;
   const { status, duration } = usePlayer.getState();
   const position = currentPosition();
   systemMedia.setState({ playing: status === "playing" || status === "loading", position, duration });

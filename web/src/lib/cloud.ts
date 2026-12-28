@@ -9,13 +9,17 @@ import {
   getFirestore,
   collection,
   onSnapshot,
+  orderBy,
+  query,
   runTransaction,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
+import type { RemoteCommand, RemoteState } from "../player/remote";
 import type { Collections } from "./sync";
 
 /**
@@ -31,6 +35,7 @@ import type { Collections } from "./sync";
  *   libraries/{lib}/sync/head        { rev, parts, at, by }      the shared playlists and favorites...
  *   libraries/{lib}/sync/r{rev}-{i}  { data }                    ...as JSON split into parts (1 MB per document)
  *   libraries/{lib}/devices/{uid}    { name, platform, seen, now } what each device is playing ("continue")
+ *   libraries/{lib}/devices/{uid}/commands/{id} { by, name, at, json } remote control: what that device should do
  *   invites/{code}                   { lib, by, exp, joiners: { uid: info }, accepted: { uid: true }, refused }
  *
  * This configuration isn't a secret: every app that uses Firebase ships it. The rules protect the data.
@@ -65,6 +70,26 @@ export interface NowDoc {
   source?: unknown;
   index: number;
   position: number;
+
+  // Remote control (player/remote.ts); missing when written by older versions.
+  /** Where the queue above starts in that device's whole queue. */
+  start?: number;
+  state?: RemoteState;
+  /** The last commands that device carried out. */
+  did?: string[];
+  /** "Continue where you left off" is off there: only for remote control, not to be offered. */
+  hidden?: boolean;
+}
+
+/** A remote control command that arrived for this device. */
+export interface IncomingCommand {
+  id: string;
+  /** The device that sent it, and its name. */
+  by: string;
+  name: string;
+  /** When the server got it (ms). */
+  at: number;
+  command: RemoteCommand;
 }
 
 export interface DeviceDoc extends DeviceInfo {
@@ -72,6 +97,8 @@ export interface DeviceDoc extends DeviceInfo {
   /** Last time the app was open there (ms). */
   seen: number;
   now: NowDoc | null;
+  /** Lets the other devices control it; null when written by a version without remote control. */
+  controllable: boolean | null;
 }
 
 export interface Invite {
@@ -144,6 +171,16 @@ export interface Cloud {
   readDevices(lib: string): Promise<DeviceDoc[]>;
   watchDevices(lib: string, onChange: (devices: DeviceDoc[]) => void): () => void;
   forgetDevice(lib: string, uid: string): Promise<void>;
+  watchDevice(lib: string, uid: string, onChange: (device: DeviceDoc | null) => void): () => void;
+  /** Whether the other devices may control this one. */
+  setControllable(lib: string, on: boolean): Promise<void>;
+
+  newCommandId(): string;
+  /** Sends a command to another device. Fails when offline, rather than arriving much later. */
+  sendCommand(lib: string, to: string, id: string, name: string, command: RemoteCommand): Promise<void>;
+  dropCommand(lib: string, to: string, id: string): Promise<void>;
+  /** The commands sent to this device, in order. Each must be dropped once taken. */
+  watchCommands(lib: string, onCommand: (c: IncomingCommand) => void): () => void;
 }
 
 let started: Promise<Cloud> | null = null;
@@ -172,6 +209,7 @@ export function makeCloud(db: Firestore, uid: string): Cloud {
   const partRef = (lib: string, rev: number, i: number) => doc(db, "libraries", lib, "sync", `r${rev}-${i}`);
   const inviteRef = (code: string) => doc(db, "invites", code);
   const userRef = doc(db, "users", uid);
+  const commandsRef = (lib: string, device: string) => collection(db, "libraries", lib, "devices", device, "commands");
 
   const toInvite = (code: string, d: Record<string, unknown>): Invite => ({
     code,
@@ -188,6 +226,7 @@ export function makeCloud(db: Firestore, uid: string): Cloud {
     platform: (d.platform as Platform) ?? "web",
     seen: Number(d.seen ?? 0),
     now: (d.now as NowDoc | undefined) ?? null,
+    controllable: typeof d.controllable === "boolean" ? d.controllable : null,
   });
 
   return {
@@ -377,6 +416,56 @@ export function makeCloud(db: Firestore, uid: string): Cloud {
 
     async forgetDevice(lib, other) {
       await deleteDoc(doc(db, "libraries", lib, "devices", other)).catch(() => {});
+    },
+
+    watchDevice(lib, other, onChange) {
+      return onSnapshot(
+        doc(db, "libraries", lib, "devices", other),
+        (snap) => onChange(snap.exists() ? toDevice(snap.id, snap.data()) : null),
+        () => onChange(null),
+      );
+    },
+
+    async setControllable(lib, controllable) {
+      await setDoc(doc(db, "libraries", lib, "devices", uid), { controllable }, { merge: true });
+    },
+
+    newCommandId: () => doc(commandsRef("-", "-")).id,
+
+    async sendCommand(lib, to, id, name, command) {
+      // A transaction, because a plain write made offline would wait and be sent whenever the connection came back.
+      // As JSON: Firestore refuses undefined fields, and indexes every field of every song.
+      await runTransaction(db, async (tx) => {
+        tx.set(doc(commandsRef(lib, to), id), { by: uid, name, at: serverTimestamp(), json: JSON.stringify(command) });
+      });
+    },
+
+    async dropCommand(lib, to, id) {
+      await deleteDoc(doc(commandsRef(lib, to), id)).catch(() => {});
+    },
+
+    watchCommands(lib, onCommand) {
+      return onSnapshot(
+        query(commandsRef(lib, uid), orderBy("at")),
+        (snap) => {
+          for (const change of snap.docChanges()) {
+            if (change.type !== "added") continue;
+            const d = change.doc.data();
+            try {
+              onCommand({
+                id: change.doc.id,
+                by: String(d.by),
+                name: String(d.name),
+                at: (d.at as Timestamp).toMillis(),
+                command: JSON.parse(String(d.json)) as RemoteCommand,
+              });
+            } catch {
+              void deleteDoc(change.doc.ref).catch(() => {}); // unreadable: don't trip on it every time
+            }
+          }
+        },
+        () => {},
+      );
     },
   };
 }

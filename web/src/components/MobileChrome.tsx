@@ -4,8 +4,10 @@ import { cn } from "../lib/format";
 import { useT } from "../i18n";
 import { NOW_PLAYING_HASH, paths } from "../lib/routes";
 import { selectCurrent, usePlayer, useProgress, useStatusText } from "../player/player";
+import { useControl } from "../stores/control";
 import { Artwork } from "./Artwork";
 import { PlayPauseIcon } from "./Controls";
+import { DeviceButton, RemoteStrip } from "./RemoteControl";
 
 const tabs = [
   { to: paths.home, key: "home", Icon: HouseIcon, end: true },
@@ -73,11 +75,23 @@ export function MiniPlayer() {
   const toggle = usePlayer((s) => s.toggle);
   const t = useT();
   const navigate = useNavigate();
-  if (!track) return null;
+  const controlling = useControl((s) => s.target !== null);
+  if (!track && !controlling) return null;
+  if (!track) {
+    // The other device has nothing to play yet: pick something, and it plays there.
+    return (
+      <div className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
+        <div className="island p-1!">
+          <RemoteStrip />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-x-2 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20">
       <div className="island p-1! shadow-[0_10px_30px_rgb(0_0_0/0.35)]">
+        <RemoteStrip className="mb-1" />
         <div className="island-core relative flex h-14 items-center gap-3 overflow-hidden pr-1 pl-1.5">
           <button
             type="button"
@@ -93,6 +107,7 @@ export function MiniPlayer() {
               </span>
             </span>
           </button>
+          <DeviceButton size="md" className="-mr-3" />
           <button
             type="button"
             onClick={toggle}

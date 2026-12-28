@@ -21,6 +21,33 @@ Resumo por tema, depois o detalhe versão por versão:
 | Sincronização entre aparelhos (Firebase, entrada por código) | fast.17, fast.30 |
 | Atualizações rápidas sem APK novo (Android) | fast.39 |
 | "Tocando de": de qual playlist a música vem | fast.54 |
+| Controle remoto entre os aparelhos | fast.55 |
+
+---
+
+## fast.55 — Controle remoto entre os aparelhos
+
+**Novidades**
+- **Controlar outro aparelho**: qualquer aparelho da biblioteca (Android, iPhone, Windows) comanda a música de qualquer
+  outro. O botão com dois aparelhos fica na barra do player, na tela cheia da música e em Ajustes › Aparelhos e
+  sincronização. Ele só aparece quando há mais de um aparelho na biblioteca.
+- **Controlar**: o player deste app passa a mostrar e comandar o outro aparelho: tocar, pausar, trocar de música,
+  posição, volume, aleatório, repetir e fila. Escolher uma playlist ou uma música aqui toca lá.
+- **Passar a música para lá**: a música e a fila deste aparelho continuam no outro, do mesmo ponto.
+- **Trazer a música para cá**: o caminho de volta.
+- Uma faixa "Controlando: [aparelho]" fica no player o tempo todo. O X para de controlar: este app volta ao que tinha
+  antes, e o outro aparelho segue tocando.
+- **Deixar que outros aparelhos controlem este**: chave em Ajustes › Aparelhos e sincronização, ligada de fábrica.
+
+**Para saber**
+- O aparelho controlado precisa estar com o FastMusike aberto e nesta versão. No Android com a tela apagada, ele
+  depende de o sistema manter o app acordado: o normal é atender enquanto toca. No iPhone, só com o app na tela.
+- Sem resposta em 12 segundos, o app avisa e solta o controle. Um comando que chega com mais de 2 minutos de atraso é
+  ignorado, para a música não começar do nada.
+- Uma lista enviada ao outro aparelho leva até 1.000 músicas.
+- O volume é o do FastMusike, não o do sistema.
+
+Chega como atualização rápida para quem tem a fast.39 ou mais nova.
 
 ---
 

@@ -47,6 +47,10 @@ aparelho tocava. Fica em **Ajustes › Aparelhos e sincronização**.
 - Em **Aparelhos na biblioteca** dá para remover um aparelho (perdido, vendido). Ele para de sincronizar na hora.
 - O Google Drive continua só para os backups.
 
+**Controle remoto:** o botão com dois aparelhos, na barra do player, faz este aparelho comandar outro da biblioteca, em
+qualquer combinação (celular e PC, dois celulares, PC e iPhone). O outro precisa estar com o app aberto; no iPhone, na
+tela. **Passar a música para lá** e **Trazer a música para cá** mudam a música de aparelho sem perder o ponto.
+
 **Onde fica e quanto custa:** projeto Firebase **MeusApps** (`meusapps-513618`), banco Firestore em São Paulo. O uso
 de duas pessoas fica muito abaixo da cota gratuita diária (50 mil leituras e 20 mil gravações). Como proteção, cada
 aparelho envia no máximo 1.500 atualizações por dia, e há um orçamento de R$ 5/mês no Google Cloud que avisa por

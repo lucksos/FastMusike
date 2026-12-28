@@ -4,7 +4,8 @@ import { syncBridge } from "../lib/api";
 import type { Cloud, DeviceDoc, DeviceInfo, Invite, Member } from "../lib/cloud";
 import { baseOf, fingerprint, merge, removals, type SyncBase } from "../lib/sync";
 import type { Track } from "../lib/types";
-import { getPosition, usePlayer } from "../player/player";
+import { getPosition, isMirroring, usePlayer } from "../player/player";
+import { doneCommands, isControlled, remoteStateOf } from "../player/remote";
 import type { PlaySource } from "../player/source";
 import { useDrive } from "./drive";
 import { useLibrary } from "./library";
@@ -124,8 +125,11 @@ function writeBase(base: SyncBase | null) {
   }
 }
 
+/** The connection to Firebase, once there is one (for stores/control.ts). */
+export const getCloud = () => cloud;
+
 /** Counts `n` writes against today's limit; false (and nothing counted) when it would go over. */
-function countWrites(n: number): boolean {
+export function countWrites(n: number): boolean {
   const day = new Date().toISOString().slice(0, 10);
   let v = { day, n: 0 };
   try {
@@ -147,7 +151,7 @@ function countWrites(n: number): boolean {
 const loadCloud = () => import("../lib/cloud");
 
 let info: DeviceInfo | null = null;
-async function myInfo(): Promise<DeviceInfo> {
+export async function myInfo(): Promise<DeviceInfo> {
   if (info) return info;
   const name = await syncBridge!.deviceName().catch(() => "");
   info = { name: name || syncBridge!.platform, platform: syncBridge!.platform };
@@ -206,7 +210,8 @@ let stopJoin: (() => void) | null = null;
 let inviteTimer: ReturnType<typeof setTimeout> | undefined;
 let syncTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPublished = "";
-let lastQueue = "";
+/** The queue last sent, and from which song on. */
+let lastQueue: { queue: Track[]; start: number } | null = null;
 let lastSeen = 0;
 let conflicts = 0;
 /** A sync was asked for while one was running: run once more after it. */
@@ -270,6 +275,7 @@ export const useSync = create<SyncState>((set, get) => {
   const enter = (lib: string) => {
     writeCloud({ lib, rev: 0 });
     writeBase(null);
+    lastQueue = null; // another library doesn't have the queue yet
     set({ lib, me: cloud!.uid, status: "ready", joining: null });
     follow(lib);
     void seen(true);
@@ -507,14 +513,19 @@ export const useSync = create<SyncState>((set, get) => {
 
     publish: async (force = false) => {
       const lib = get().lib;
-      if (!cloud || !lib || get().status !== "ready" || !get().handoff) return;
+      if (!cloud || !lib || get().status !== "ready") return;
+      // Controlling another device: the player shows that one's music, and that one reports it.
+      if (isMirroring()) return;
+      const { handoff } = get();
+      const controlled = isControlled();
+      if (!handoff && !controlled) return;
       const p = usePlayer.getState();
       const current = p.queue[p.index];
-      if (!current) return;
+      if (!current && !controlled) return;
       const playing = p.status === "playing" || p.status === "loading";
       const position = Math.floor(getPosition());
       // Same song, same state, position within a minute of the last write: nothing new to say.
-      const key = `${current.id}|${playing}|${Math.floor(position / 60)}`;
+      const key = `${current?.id}|${playing}|${Math.floor(position / 60)}`;
       if (!force && key === lastPublished) return;
       if (!countWrites(1)) return set({ limited: true });
       lastPublished = key;
@@ -524,26 +535,36 @@ export const useSync = create<SyncState>((set, get) => {
       }
       const start = Math.max(0, p.index - QUEUE_BEFORE);
       const queue = p.queue.slice(start, start + QUEUE_MAX);
-      const queueKey = `${start}|${queue.length}|${queue[0]?.id}|${queue[queue.length - 1]?.id}|${p.queue.length}`;
-      const now = { at: Date.now(), playing, index: p.index - start, position, source: p.source };
+      const now = {
+        at: Date.now(),
+        playing,
+        index: p.index - start,
+        position,
+        source: p.source,
+        start,
+        state: remoteStateOf(p),
+        did: doneCommands(),
+        hidden: !handoff,
+      };
+      const sameQueue = lastQueue?.queue === p.queue && lastQueue.start === start;
       try {
         // The queue (the big part) only when it changed; otherwise just where in it.
-        await cloud.writeDevice(lib, await myInfo(), queueKey === lastQueue ? now : { ...now, queue });
-        lastQueue = queueKey;
+        await cloud.writeDevice(lib, await myInfo(), sameQueue ? now : { ...now, queue });
+        lastQueue = { queue: p.queue, start };
         lastSeen = Date.now();
       } catch {
         lastPublished = ""; // try again next time
-        lastQueue = "";
+        lastQueue = null;
       }
     },
 
     lookForOffer: async () => {
       const lib = get().lib;
-      if (!cloud || !lib || get().status !== "ready" || !get().handoff) return;
+      if (!cloud || !lib || get().status !== "ready" || !get().handoff || isMirroring()) return;
       try {
         const devices = await cloud.readDevices(lib);
         const others = devices
-          .filter((d) => d.uid !== cloud!.uid && d.now && Array.isArray(d.now.queue) && d.now.queue.length)
+          .filter((d) => d.uid !== cloud!.uid && d.now && !d.now.hidden && Array.isArray(d.now.queue) && d.now.queue.length)
           .sort((a, b) => b.now!.at - a.now!.at);
         const newest = others[0];
         if (!newest?.now || Date.now() - newest.now.at > OFFER_FOR) return;
@@ -553,6 +574,8 @@ export const useSync = create<SyncState>((set, get) => {
         const { lastPlayed, dismissed } = get();
         // Played here since: this device is the one to continue from, not the other.
         if (n.at <= lastPlayed || dismissed === `${newest.uid}@${n.at}`) return;
+        // Started controlling that (or another) device while Firebase answered.
+        if (isMirroring()) return;
         // Already the same song here, at about the same spot.
         const p = usePlayer.getState();
         if (p.queue[p.index]?.id === song.id && Math.abs(getPosition() - n.position) < 30) return;
@@ -643,6 +666,7 @@ export function startSync(): () => void {
 
   // Another song, or play/pause: tell the other devices a few seconds later (skipping through songs writes once).
   const offPlayer = usePlayer.subscribe((p, prev) => {
+    if (isMirroring()) return; // that's another device's music (stores/control.ts)
     const song = p.queue[p.index]?.id;
     if (song === prev.queue[prev.index]?.id && p.status === prev.status) return;
     if (p.status === "playing" && s().offer) s().dismissOffer(); // playing here: this device takes over
