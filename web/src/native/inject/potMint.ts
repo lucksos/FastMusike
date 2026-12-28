@@ -67,7 +67,7 @@ let visitor: { value: string; at: number } | null = null;
 
 async function visitorData(): Promise<string> {
   if (visitor && Date.now() - visitor.at < 3600_000) return visitor.value;
-  const text = await (await fetch("/sw.js_data", { credentials: "omit" })).text();
+  const text = await (await fetch("/sw.js_data", { credentials: "omit", cache: "no-store" })).text();
   const value = JSON.parse(text.replace(/^\)\]\}'/, ""))?.[0]?.[2]?.[0]?.[0]?.[13];
   if (typeof value !== "string" || !value) throw new Error("no visitor identity");
   visitor = { value, at: Date.now() };
@@ -86,31 +86,29 @@ async function status(url: string): Promise<number | string> {
 }
 
 /**
- * The ways of asking, in order. Each is only used if its link passes the test (the start and a piece after the first
- * megabyte both answer 200), so a way YouTube closes is skipped by itself and the next one is tried.
+ * How many visitor identities to try for one song. Measured on 28/12/2026 with 8 fresh identities, same network, same
+ * minute: YouTube served one of them only the first megabyte of every song, with or without tokens, and the other
+ * seven whole songs, with or without tokens. So it's the identity that decides: a link is tested (the start and a
+ * piece after the first megabyte), and when the test fails the identity is dropped and a new one is asked for.
  */
-const MODES: { name: string; client: Record<string, string> }[] = [
-  {
-    name: "VISIONOS",
-    client: { clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1", osName: "visionOS", osVersion: "26.5.23O471" },
-  },
-  { name: "TV_SIMPLY", client: { clientName: "TVHTML5_SIMPLY", clientVersion: "1.0" } },
-];
+const IDENTITIES = 4;
+const CLIENT = { clientName: "VISIONOS", clientVersion: "1.02", deviceMake: "Apple", deviceModel: "RealityDevice17,1", osName: "visionOS", osVersion: "26.5.23O471" };
 
 async function play(arg: string) {
   const { id, hl, gl } = JSON.parse(arg) as { id: string; hl: string; gl: string };
-  const visitorId = await visitorData();
   const mint = await getMinter();
-  const [session, content] = await Promise.all([mint.mintAsWebsafeString(visitorId), mint.mintAsWebsafeString(id)]);
+  const content = await mint.mintAsWebsafeString(id);
   const tried: string[] = [];
-  for (const mode of MODES) {
+  for (let attempt = 1; attempt <= IDENTITIES; attempt++) {
     try {
+      const visitorId = await visitorData();
+      const session = await mint.mintAsWebsafeString(visitorId);
       const res = await fetch("/youtubei/v1/player?prettyPrint=false", {
         method: "POST",
         credentials: "omit",
         headers: { "content-type": "application/json", "x-goog-visitor-id": visitorId },
         body: JSON.stringify({
-          context: { client: { ...mode.client, hl, gl, visitorData: visitorId } },
+          context: { client: { ...CLIENT, hl, gl, visitorData: visitorId } },
           videoId: id,
           contentCheckOk: true,
           racyCheckOk: true,
@@ -120,7 +118,10 @@ async function play(arg: string) {
       const info = await res.json();
       const state = info?.playabilityStatus?.status;
       if (state !== "OK") {
-        tried.push(`${mode.name}: ${String(info?.playabilityStatus?.reason || state || res.status).slice(0, 60)}`);
+        visitor = null;
+        tried.push(String(info?.playabilityStatus?.reason || state || res.status).slice(0, 60));
+        // "Unavailable" and the like are about the song, not about who asks: no point in another identity.
+        if (state !== "LOGIN_REQUIRED" && state !== "UNPLAYABLE") break;
         continue;
       }
       type Format = { url?: string; mimeType?: string; bitrate?: number; contentLength?: string };
@@ -128,15 +129,16 @@ async function play(arg: string) {
         .filter((f) => f.url && f.mimeType?.startsWith("audio/"))
         .sort((a, b) => Number(b.mimeType!.startsWith("audio/mp4")) - Number(a.mimeType!.startsWith("audio/mp4")) || (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
       if (!best?.url) {
-        tried.push(`${mode.name}: no plain audio link`);
-        continue;
+        tried.push("no plain audio link");
+        break;
       }
       const url = `${best.url}&pot=${encodeURIComponent(session)}`;
       const length = Number(best.contentLength) || 0;
       const later = length > 1_200_000 ? "1100000-1101023" : `${Math.max(0, length - 1024)}-${Math.max(0, length - 1)}`;
       const probe = [await status(`${url}&range=0-1023`), await status(`${url}&range=${later}`)];
       if (probe[0] !== 200 || probe[1] !== 200) {
-        tried.push(`${mode.name}: link test ${probe.join("/")}`);
+        visitor = null; // this identity only gets the start of each song: a new one next
+        tried.push(`link test ${probe.join("/")}`);
         continue;
       }
       return {
@@ -145,19 +147,23 @@ async function play(arg: string) {
         title: String(info.videoDetails?.title ?? ""),
         duration: Number(info.videoDetails?.lengthSeconds) || 0,
         probe,
-        mode: mode.name,
+        mode: attempt === 1 ? "VISIONOS" : `VISIONOS, identidade nº ${attempt}`,
         tried,
       };
     } catch (e) {
-      tried.push(`${mode.name}: ${String((e as Error).message).slice(0, 60)}`);
+      visitor = null;
+      tried.push(String((e as Error).message).slice(0, 60));
     }
   }
-  visitor = null; // an identity nothing worked with isn't reused
   return { error: tried.join(" | ") };
 }
 
 (globalThis as unknown as { __fmMint: (binding: string) => Promise<string> }).__fmMint = async (binding) => {
-  if (binding === "ver") return "v3";
+  if (binding === "ver") return "v4";
+  if (binding.startsWith("visitor:")) {
+    visitor = { value: binding.slice(8), at: Date.now() };
+    return "ok";
+  }
   if (binding.startsWith("play:")) return JSON.stringify(await play(binding.slice(5)));
   return (await getMinter()).mintAsWebsafeString(binding);
 };

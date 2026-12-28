@@ -23,6 +23,21 @@ Resumo por tema, depois o detalhe versão por versão:
 
 ---
 
+## fast.52 — A causa de verdade do 403: a identidade de visitante sorteada
+
+**Correções**
+- Medido no PC em 28/12, com 24 identidades de visitante novas, na mesma rede e no mesmo minuto: o YouTube
+  entregou só o primeiro megabyte de cada música a 7 delas e músicas inteiras às outras 17. Com ou sem token
+  antirrobô, o resultado de cada identidade foi o mesmo. Ou seja: é um sorteio por identidade, não a rede, o
+  aparelho ou o token.
+- A página do YouTube agora testa cada link e, se o teste falhar, **descarta a identidade e pede outra** (até 4 por
+  música). A identidade que funciona é reaproveitada por 1 hora. Testado no PC forçando uma identidade ruim: a
+  música saiu com a "identidade nº 2".
+- Retirado o modo TV_SIMPLY da fast.51: pedido direto, sem a biblioteca, o YouTube não entrega link utilizável.
+- Depois de aplicar, feche o app por completo uma vez.
+
+---
+
 ## fast.51 — Modo reserva de pedir a música (TV_SIMPLY)
 
 **Novidades**
