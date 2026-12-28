@@ -84,7 +84,7 @@ export async function pageAudio(id: string, hl: string, gl: string): Promise<Pag
   };
   try {
     const version = (await NativeMint.mint({ binding: "ver", script: mintScript })).token;
-    if (version !== "v3") {
+    if (version !== "v4") {
       pageFailedAt = Date.now();
       say("página do YouTube: ainda com o código antigo. Feche o app por completo (tire dos recentes) e abra de novo.");
       return null;
@@ -96,8 +96,8 @@ export async function pageAudio(id: string, hl: string, gl: string): Promise<Pag
       say(`página do YouTube: recusou (${answer.error})`);
       return null;
     }
-    const skipped = answer.tried.length ? `; não serviu: ${answer.tried.join(" | ")}` : "";
-    say(`música pedida pela página do YouTube, modo ${answer.mode} (teste do link: início ${answer.probe[0]}, depois de 1 MB ${answer.probe[1]}${skipped})`);
+    const skipped = answer.tried.length ? `; antes: ${answer.tried.join(" | ")}` : "";
+    say(`música pedida pela página do YouTube, ${answer.mode} (teste do link: início ${answer.probe[0]}, depois de 1 MB ${answer.probe[1]}${skipped})`);
     return { url: answer.url, mime: answer.mime, title: answer.title, duration: answer.duration };
   } catch (e) {
     pageFailedAt = Date.now();
