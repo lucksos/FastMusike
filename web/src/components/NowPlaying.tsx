@@ -19,6 +19,7 @@ import { Artwork } from "./Artwork";
 import { FavoriteButton, ModeSwitch, SaveButton, Scrubber, Transport } from "./Controls";
 import { IconButton } from "./IconButton";
 import { QueueList } from "./Queue";
+import { SourceLine, useSourceLine } from "./SourceLine";
 import { SLOT, VideoSlot } from "./Video";
 
 /** Artwork or the live video, with a soft ambient glow from the cover behind it. */
@@ -106,6 +107,7 @@ function PanelBody({ tab, slot }: { tab: PanelTab; slot: number }) {
   const nextUp = queue[index + 1];
   return (
     <div className="flex flex-col gap-5 px-1 pb-4">
+      <SourceLine className="-mb-2 text-[13px]" />
       <Stage track={track} slot={slot} />
       <TrackHeading track={track} />
       <ModeSwitch />
@@ -239,6 +241,8 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
   const reduce = useReducedMotion();
   const drag = useDragControls();
   const [view, setView] = useState<"player" | "queue">("player");
+  // The line above the cover takes its height from the cover, so short screens still fit everything.
+  const hasSource = useSourceLine() !== null;
   const t = useT();
 
   return createPortal(
@@ -291,12 +295,13 @@ export function NowPlayingSheet({ open, onClose }: { open: boolean; onClose: () 
 
             {view === "queue" ? (
               <div className="scroll-area -mx-3 flex-1 overflow-y-auto pb-6">
-                <QueueList />
+                <QueueList onCloseSheet={onClose} />
               </div>
             ) : (
               <div className="flex flex-1 flex-col justify-evenly gap-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+                <SourceLine onCloseSheet={onClose} className="-mb-2 justify-center py-1 text-center text-[13px]" />
                 <div className="touch-none" onPointerDown={(e) => drag.start(e)}>
-                  <Stage track={track} slot={SLOT.sheet} className="max-w-[min(100%,46dvh)]" />
+                  <Stage track={track} slot={SLOT.sheet} className={hasSource ? "max-w-[min(100%,41dvh)]" : "max-w-[min(100%,46dvh)]"} />
                 </div>
                 <div className="flex flex-col gap-4">
                   <TrackHeading track={track} large />

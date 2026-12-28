@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useAppearance } from "../stores/appearance";
 import { favoriteIds, useLibrary } from "../stores/library";
 import { useOffline } from "../stores/offline";
@@ -121,11 +122,13 @@ interface ListProps {
   /** Changes when the list shown is a different selection of the context (a new search): render it in batches again. */
   resetKey?: string;
   playlistId?: string;
+  /** What the player says it is playing from when a row is played. */
+  source?: PlaySource;
   showAlbum?: boolean;
   header?: boolean;
 }
 
-export function TrackList({ tracks, context, resetKey, playlistId, showAlbum: albumWanted = true, header = true }: ListProps) {
+export function TrackList({ tracks, context, resetKey, playlistId, source, showAlbum: albumWanted = true, header = true }: ListProps) {
   const playList = usePlayer((s) => s.playList);
   const t = useT();
   // Pages ask for the album column where it makes sense; Settings can turn it off everywhere.
@@ -146,7 +149,7 @@ export function TrackList({ tracks, context, resetKey, playlistId, showAlbum: al
     });
     return { pos, keys };
   }, [full]);
-  const play = useCallback((position: number) => playList(full, position), [playList, full]);
+  const play = useCallback((position: number) => playList(full, position, source), [playList, full, source]);
   const shown = useProgressive(tracks.length, 16, 24, resetKey);
   return (
     <div>

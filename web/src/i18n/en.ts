@@ -191,6 +191,15 @@ export const en = {
     closePanel: "Close panel",
     backToPlayer: "Back to the player",
     showQueue: "Show queue",
+    /** Where the queue came from, above the cover and on top of the queue. */
+    from: {
+      list: (name: string) => `Playing from: ${name}`,
+      album: (name: string) => `Playing from: album ${name}`,
+      artist: (name: string) => `Playing from: artist ${name}`,
+      genre: (name: string) => `Playing from: genre ${name}`,
+      search: (query: string) => `Playing from: search for "${query}"`,
+      radio: (title: string) => `Radio based on "${title}"`,
+    },
   },
 
   queue: {

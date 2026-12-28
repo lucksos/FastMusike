@@ -10,10 +10,14 @@ import { useT } from "../i18n";
 import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useAppearance } from "../stores/appearance";
 import { useLibrary } from "../stores/library";
 
-function Shortcut({ to, label, tracks, cover }: { to: string; label: string; tracks: Track[]; cover: ReactNode }) {
+const FAVORITES: PlaySource = { kind: "favorites" };
+const HISTORY: PlaySource = { kind: "history" };
+
+function Shortcut({ to, label, tracks, source, cover }: { to: string; label: string; tracks: Track[]; source: PlaySource; cover: ReactNode }) {
   const playList = usePlayer((s) => s.playList);
   const t = useT();
   return (
@@ -24,7 +28,7 @@ function Shortcut({ to, label, tracks, cover }: { to: string; label: string; tra
       {tracks.length > 0 && (
         <button
           type="button"
-          onClick={() => playList(tracks, 0)}
+          onClick={() => playList(tracks, 0, source)}
           aria-label={t.common.playX(label)}
           className="relative z-10 hidden size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink opacity-0 shadow-[0_6px_18px_rgb(0_0_0/0.35)] transition-[opacity,transform] duration-200 ease-out-expo group-hover:opacity-100 hover:scale-105 active:scale-95 md:grid"
         >
@@ -101,6 +105,7 @@ export default function Home() {
               to={paths.favorites}
               label={t.nav.favorites}
               tracks={favorites}
+              source={FAVORITES}
               cover={
                 <span className="grid size-full place-items-center bg-accent-soft text-accent-text">
                   <HeartIcon size={24} weight="fill" />
@@ -111,6 +116,7 @@ export default function Home() {
               to={paths.history}
               label={t.nav.recentlyPlayed}
               tracks={history}
+              source={HISTORY}
               cover={
                 <span className="grid size-full place-items-center bg-surface-3 text-fg-2">
                   <ClockCounterClockwiseIcon size={24} />
@@ -123,6 +129,7 @@ export default function Home() {
                 to={paths.playlist(p.id)}
                 label={p.name}
                 tracks={p.tracks}
+                source={{ kind: "playlist", id: p.id, name: p.name }}
                 cover={<Artwork src={p.tracks[0]?.thumb} className="size-full" />}
               />
             ))}
@@ -139,7 +146,7 @@ export default function Home() {
             >
               <div className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 md:scroll-px-6 md:px-6">
                 {history.slice(0, 16).map((t, i) => (
-                  <RecentCard key={t.id} track={t} onPlay={() => playList(history, i)} />
+                  <RecentCard key={t.id} track={t} onPlay={() => playList(history, i, HISTORY)} />
                 ))}
               </div>
             </Section>
@@ -155,7 +162,7 @@ export default function Home() {
               }
             >
               <div className="px-2 md:px-3">
-                <TrackList tracks={favorites.slice(0, 5)} context={favorites} header={false} showAlbum={false} />
+                <TrackList tracks={favorites.slice(0, 5)} context={favorites} source={FAVORITES} header={false} showAlbum={false} />
               </div>
             </Section>
           )}

@@ -8,6 +8,7 @@ import { usePlayer } from "../player/player";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
+import { SourceLine, useSourceLine } from "./SourceLine";
 
 /** Height of a queue row: 40px cover + 6px padding above and below. */
 const QUEUE_ROW = 52;
@@ -87,7 +88,7 @@ const QueueRow = memo(function QueueRow({
   );
 });
 
-export function QueueList({ compact = false }: { compact?: boolean }) {
+export function QueueList({ compact = false, onCloseSheet }: { compact?: boolean; onCloseSheet?: () => void }) {
   const t = useT();
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
@@ -97,6 +98,8 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
   const clearUpcoming = usePlayer((s) => s.clearUpcoming);
   const autoRadio = usePlayer((s) => s.autoRadio);
   const setAutoRadio = usePlayer((s) => s.setAutoRadio);
+
+  const hasSource = useSourceLine() !== null;
 
   const current = queue[index];
   const upcomingCount = Math.max(0, queue.length - index - 1);
@@ -118,7 +121,9 @@ export function QueueList({ compact = false }: { compact?: boolean }) {
   return (
     <div className={cn("flex flex-col gap-4", compact ? "" : "pb-4")}>
       <section>
-        <h3 className="px-2 pb-1.5 text-xs font-medium text-fg-3">{t.queue.nowPlaying}</h3>
+        <h3 className="px-2 pb-1.5 text-xs font-medium text-fg-3">
+          {hasSource ? <SourceLine onCloseSheet={onCloseSheet} /> : t.queue.nowPlaying}
+        </h3>
         <ul>
           <QueueRow track={current} index={index} isCurrent live={live} onJump={jumpTo} onRemove={removeAt} />
         </ul>

@@ -185,6 +185,14 @@ export const pt: Messages = {
     closePanel: "Fechar painel",
     backToPlayer: "Voltar ao player",
     showQueue: "Ver fila",
+    from: {
+      list: (name) => `Tocando de: ${name}`,
+      album: (name) => `Tocando de: álbum ${name}`,
+      artist: (name) => `Tocando de: artista ${name}`,
+      genre: (name) => `Tocando de: gênero ${name}`,
+      search: (query) => `Tocando de: busca por "${query}"`,
+      radio: (title) => `Rádio de "${title}"`,
+    },
   },
 
   queue: {

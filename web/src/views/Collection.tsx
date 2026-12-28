@@ -23,6 +23,7 @@ import { shuffled } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useLibrary } from "../stores/library";
 import { useOffline, useOfflineProgress } from "../stores/offline";
 
@@ -66,6 +67,15 @@ export default function Collection({ kind }: Props) {
             .map((e) => e.track)
         : (playlist?.tracks ?? [])),
     [source, kind, offlineEntries, playlist],
+  );
+  const playSource = useMemo<PlaySource | undefined>(
+    () =>
+      kind === "playlist"
+        ? { kind, id: playlist?.id ?? "", name: playlist?.name ?? "" }
+        : kind === "identified"
+          ? undefined // that list has its own page
+          : { kind },
+    [kind, playlist?.id, playlist?.name],
   );
   const findQuery = deferredQuery.trim();
   const shown = useMemo(() => (findQuery ? filterTracks(tracks, findQuery) : tracks), [tracks, findQuery]);
@@ -145,7 +155,7 @@ export default function Collection({ kind }: Props) {
           label={playing ? t.common.pause : t.common.playX(name)}
           px={56}
           disabled={!tracks.length}
-          onClick={() => (isThisPlaying ? toggle() : playList(tracks, 0))}
+          onClick={() => (isThisPlaying ? toggle() : playList(tracks, 0, playSource))}
         >
           {playing ? <PauseIcon size={24} weight="fill" /> : <PlayIcon size={24} weight="fill" />}
         </PlayDisc>
@@ -155,7 +165,7 @@ export default function Collection({ kind }: Props) {
           disabled={!tracks.length}
           onClick={() => {
             const order = shuffled(tracks);
-            playList(order, 0);
+            playList(order, 0, playSource);
           }}
         >
           <ShuffleIcon size={24} />
@@ -207,7 +217,7 @@ export default function Collection({ kind }: Props) {
           <p className="px-4 py-10 text-center text-sm text-fg-2">{t.collection.nothingFound(query.trim())}</p>
         ) : tracks.length > 0 ? (
           // Filtered: playing a row plays the whole list from that song.
-          <TrackList tracks={shown} context={shown === tracks ? undefined : tracks} resetKey={findQuery} playlistId={playlist?.id} showAlbum />
+          <TrackList tracks={shown} context={shown === tracks ? undefined : tracks} resetKey={findQuery} playlistId={playlist?.id} source={playSource} showAlbum />
         ) : (
           <EmptyState
             icon={<MagnifyingGlassIcon size={28} />}

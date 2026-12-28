@@ -5,6 +5,7 @@ import type { Cloud, DeviceDoc, DeviceInfo, Invite, Member } from "../lib/cloud"
 import { baseOf, fingerprint, merge, removals, type SyncBase } from "../lib/sync";
 import type { Track } from "../lib/types";
 import { getPosition, usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useDrive } from "./drive";
 import { useLibrary } from "./library";
 import { toast } from "./ui";
@@ -49,6 +50,7 @@ export interface NowPlaying {
   at: number;
   playing: boolean;
   queue: Track[];
+  source: PlaySource | null;
   index: number;
   position: number;
 }
@@ -523,7 +525,7 @@ export const useSync = create<SyncState>((set, get) => {
       const start = Math.max(0, p.index - QUEUE_BEFORE);
       const queue = p.queue.slice(start, start + QUEUE_MAX);
       const queueKey = `${start}|${queue.length}|${queue[0]?.id}|${queue[queue.length - 1]?.id}|${p.queue.length}`;
-      const now = { at: Date.now(), playing, index: p.index - start, position };
+      const now = { at: Date.now(), playing, index: p.index - start, position, source: p.source };
       try {
         // The queue (the big part) only when it changed; otherwise just where in it.
         await cloud.writeDevice(lib, await myInfo(), queueKey === lastQueue ? now : { ...now, queue });
@@ -561,6 +563,7 @@ export const useSync = create<SyncState>((set, get) => {
             at: n.at,
             playing: n.playing,
             queue: n.queue as Track[],
+            source: (n.source as PlaySource | null | undefined) ?? null,
             index: n.index,
             position: n.position,
           },
@@ -573,7 +576,7 @@ export const useSync = create<SyncState>((set, get) => {
     acceptOffer: () => {
       const offer = get().offer;
       if (!offer) return;
-      usePlayer.getState().playFrom(offer.queue, offer.index, offer.position);
+      usePlayer.getState().playFrom(offer.queue, offer.index, offer.position, offer.source);
       set({ offer: null, dismissed: `${offer.deviceId}@${offer.at}` });
       save();
     },

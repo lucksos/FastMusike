@@ -8,6 +8,7 @@ import { useLibrary } from "../stores/library";
 import { openSettings } from "../stores/system";
 import { toast } from "../stores/ui";
 import { logPlayer } from "../lib/playerLog";
+import { withRadio, type PlaySource } from "./source";
 
 export type Repeat = "off" | "all" | "one";
 /** A code translated where it is shown (so switching languages updates it), or a server error already in the right language. */
@@ -20,6 +21,8 @@ interface PlayerState {
   queue: Track[];
   /** Queue order before shuffle was turned on, restored when it is turned off. */
   original: Track[] | null;
+  /** Where the queue came from (a playlist, a search...), or null when that isn't known. */
+  source: PlaySource | null;
   index: number;
   status: Status;
   /** What playback is busy with (or why it failed), shown instead of the artist. See `useStatusText`. */
@@ -39,9 +42,9 @@ interface PlayerState {
   quality: Quality;
   autoRadio: boolean;
 
-  playList: (tracks: Track[], start?: number) => void;
+  playList: (tracks: Track[], start?: number, source?: PlaySource | null) => void;
   /** Takes over a queue from where another phone stopped (FastMusike's "continue listening"). */
-  playFrom: (tracks: Track[], index: number, position: number) => void;
+  playFrom: (tracks: Track[], index: number, position: number, source?: PlaySource | null) => void;
   playTrack: (track: Track) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
@@ -110,6 +113,7 @@ const STORAGE_KEY = "musike:player";
 interface Saved {
   queue: Track[];
   original: Track[] | null;
+  source: PlaySource | null;
   index: number;
   position: number;
   volume: number;
@@ -272,6 +276,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set((st) => ({
         queue: [...st.queue, ...more],
         original: st.original ? [...st.original, ...more] : null,
+        source: withRadio(st.source, last.title, more.map((t) => t.id)),
       }));
       toast(getT().player.radioContinuing(last.title));
       logPlayer(`rádio: +${more.length} músicas`);
@@ -483,6 +488,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
   return {
     queue: saved.queue ?? [],
     original: saved.original ?? null,
+    source: saved.source ?? null,
     index: saved.index ?? 0,
     status: saved.queue?.length ? "paused" : "idle",
     statusText: null,
@@ -499,23 +505,23 @@ export const usePlayer = create<PlayerState>((set, get) => {
     quality: saved.quality ?? "sd",
     autoRadio: saved.autoRadio ?? true,
 
-    playList: (tracks, start = 0) => {
+    playList: (tracks, start = 0, source = null) => {
       if (!tracks.length) return;
       const first = tracks[start] ?? tracks[0];
       if (get().shuffle) {
         const rest = tracks.filter((_, i) => i !== start);
-        set({ queue: [first, ...shuffled(rest)], original: tracks.slice() });
+        set({ queue: [first, ...shuffled(rest)], original: tracks.slice(), source });
         load(0);
       } else {
-        set({ queue: tracks.slice(), original: null });
+        set({ queue: tracks.slice(), original: null, source });
         load(start);
       }
     },
 
-    playFrom: (tracks, index, position) => {
+    playFrom: (tracks, index, position, source = null) => {
       if (!tracks.length) return;
       const at = Math.min(Math.max(0, index), tracks.length - 1);
-      set({ queue: tracks.slice(), original: null, shuffle: false });
+      set({ queue: tracks.slice(), original: null, shuffle: false, source });
       load(at, { startAt: Math.max(0, position), autoplay: true });
     },
 
@@ -581,7 +587,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       toast(getT().player.startingRadio(track.title));
       try {
         const related = await api.radio(track.id);
-        get().playList([track, ...related.filter((t) => t.id !== track.id)], 0);
+        get().playList([track, ...related.filter((t) => t.id !== track.id)], 0, { kind: "radio", title: track.title });
       } catch (e) {
         toast((e as Error).message, "error");
       }
@@ -781,6 +787,7 @@ function persist() {
     queueJson = JSON.stringify({ queue: s.queue.slice(0, 500), original: s.original?.slice(0, 500) ?? null });
   }
   const rest: Omit<Saved, "queue" | "original"> = {
+    source: s.source,
     index: s.index,
     position: Math.floor(currentPosition()),
     volume: s.volume,

@@ -20,6 +20,23 @@ Resumo por tema, depois o detalhe versão por versão:
 | Importar playlists (YouTube, Spotify, Google Takeout, CSV/M3U/TXT) | fast.11, fast.12 |
 | Sincronização entre aparelhos (Firebase, entrada por código) | fast.17, fast.30 |
 | Atualizações rápidas sem APK novo (Android) | fast.39 |
+| "Tocando de": de qual playlist a música vem | fast.54 |
+
+---
+
+## fast.54 — "Tocando de": de qual playlist a música vem
+
+**Novidades**
+- **Linha "Tocando de: [playlist]"** acima da capa, na tela cheia da música e no painel lateral do Windows, e no topo
+  da fila. Tocar nela abre a playlist.
+- Também mostra quando a música vem das favoritas, tocadas recentemente, baixadas, de um álbum, artista, gênero ou
+  busca ("Tocando de: busca por "mpb"").
+- Quando a fila acaba e o rádio automático continua, muda para **"Rádio de [última música]"**. Voltando para uma
+  música da playlist, volta o nome dela.
+- Adicionar músicas de outro lugar à fila não muda o nome: a base ainda é a playlist. Se a origem não é conhecida (uma
+  música solta, por exemplo), a linha não aparece.
+- "Continuar de onde parou" leva a origem junto para o outro aparelho, quando os dois têm esta versão.
+- Uma fila que já estava montada antes de atualizar fica sem a linha, até você tocar uma playlist de novo.
 
 ---
 

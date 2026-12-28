@@ -10,7 +10,7 @@ import {
   XIcon,
   WaveformIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AlbumGrid } from "../components/AlbumTiles";
 import { Artwork } from "../components/Artwork";
@@ -24,6 +24,7 @@ import { cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { AlbumCard, Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useIdentify } from "../stores/identify";
 import { playlistIdFromUrl } from "../lib/importList";
 import { parseList } from "./BatchSearch";
@@ -95,6 +96,7 @@ export default function Search() {
     setGenresOpenState(open);
   };
 
+  const source = useMemo<PlaySource>(() => ({ kind: "search", query: q, type: kind === "video" ? "video" : "song" }), [q, kind]);
   const setQuery = (next: string, nextKind = kind) => {
     const p = new URLSearchParams();
     if (next.trim()) p.set("q", next.trim());
@@ -399,7 +401,7 @@ export default function Search() {
           />
         )}
 
-        {!linkId && state === "ok" && results && results.length > 0 && <TrackList tracks={results} showAlbum={kind === "song"} />}
+        {!linkId && state === "ok" && results && results.length > 0 && <TrackList tracks={results} source={source} showAlbum={kind === "song"} />}
 
         {!linkId && state === "idle" && (
           <div className="px-2 md:px-3">

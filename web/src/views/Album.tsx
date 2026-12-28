@@ -1,5 +1,5 @@
 import { ArrowRightIcon, MusicNotesIcon, PauseIcon, PlayIcon, PlaylistIcon, ShuffleIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { Artwork } from "../components/Artwork";
 import { IconButton, PlayDisc } from "../components/IconButton";
@@ -13,6 +13,7 @@ import { shuffled } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { AlbumPage } from "../lib/types";
 import { usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { useLibrary } from "../stores/library";
 
 /** An album, its tracks in their original order: play it whole, shuffle it, save it or pick from it. */
@@ -33,6 +34,7 @@ export default function Album() {
   const album = page.status === "ok" ? page.data : null;
   const tracks = album?.tracks ?? [];
   const title = album?.title || (location.state as { name?: string } | null)?.name || t.album.fallbackName;
+  const source = useMemo<PlaySource>(() => ({ kind: "album", id, name: title }), [id, title]);
   // The queue holds exactly this album: the big button pauses and resumes instead of starting over.
   const isThisPlaying = tracks.length > 0 && queue.length === tracks.length && queue.every((q, i) => q.id === tracks[i]?.id);
   const playing = isThisPlaying && (status === "playing" || status === "loading");
@@ -83,11 +85,11 @@ export default function Album() {
           <PlayDisc
             label={playing ? t.common.pause : t.album.play(album.title)}
             px={56}
-            onClick={() => (isThisPlaying ? toggle() : playList(tracks, 0))}
+            onClick={() => (isThisPlaying ? toggle() : playList(tracks, 0, source))}
           >
             {playing ? <PauseIcon size={24} weight="fill" /> : <PlayIcon size={24} weight="fill" />}
           </PlayDisc>
-          <IconButton label={t.album.shuffle} size="lg" onClick={() => playList(shuffled(tracks), 0)}>
+          <IconButton label={t.album.shuffle} size="lg" onClick={() => playList(shuffled(tracks), 0, source)}>
             <ShuffleIcon size={24} />
           </IconButton>
           {saved ? (
@@ -131,7 +133,7 @@ export default function Album() {
 
       {album &&
         (tracks.length ? (
-          <SelectableTrackList key={id} tracks={tracks} numbered />
+          <SelectableTrackList key={id} tracks={tracks} source={source} numbered />
         ) : (
           <EmptyState icon={<MusicNotesIcon size={28} />} title={t.album.noTracks} body={t.album.noTracksBody} />
         ))}

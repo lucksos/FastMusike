@@ -1,5 +1,5 @@
 import { MusicNotesIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { AlbumRow } from "../components/AlbumTiles";
 import { Artwork } from "../components/Artwork";
@@ -12,6 +12,7 @@ import { api } from "../lib/api";
 import { paths } from "../lib/routes";
 import { cn } from "../lib/format";
 import type { ArtistPage } from "../lib/types";
+import type { PlaySource } from "../player/source";
 
 /** An artist's greatest hits, ready to pick from. */
 export default function Artist() {
@@ -23,6 +24,7 @@ export default function Artist() {
   const page = useRemote<ArtistPage>(`artist:${lang}:${id}`, (signal) => api.artist(id, signal));
   const [fullBio, setFullBio] = useState(false);
   const name = (page.status === "ok" && page.data.name) || (location.state as { name?: string } | null)?.name || t.artist.fallbackName;
+  const source = useMemo<PlaySource>(() => ({ kind: "artist", id, name }), [id, name]);
 
   return (
     <div className="pb-8">
@@ -79,7 +81,7 @@ export default function Artist() {
 
       {page.status === "ok" &&
         (page.data.tracks.length ? (
-          <SelectableTrackList key={id} tracks={page.data.tracks} numbered />
+          <SelectableTrackList key={id} tracks={page.data.tracks} source={source} numbered />
         ) : (
           <EmptyState icon={<MusicNotesIcon size={28} />} title={t.artist.noHits} body={t.artist.noHitsBody} />
         ))}

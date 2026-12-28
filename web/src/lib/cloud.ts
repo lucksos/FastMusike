@@ -61,6 +61,8 @@ export interface NowDoc {
   at: number;
   playing: boolean;
   queue: unknown[];
+  /** Where that queue came from (player/source.ts); missing when written by older versions. */
+  source?: unknown;
   index: number;
   position: number;
 }

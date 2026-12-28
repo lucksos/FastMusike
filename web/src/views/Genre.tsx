@@ -1,5 +1,5 @@
 import { CircleNotchIcon, MusicNotesIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { Artwork } from "../components/Artwork";
 import { BackButton, EmptyState, PageHeader } from "../components/Page";
@@ -11,6 +11,7 @@ import { useI18n, useT, type Lang } from "../i18n";
 import { cardArt, cn } from "../lib/format";
 import { paths } from "../lib/routes";
 import type { GenreArtist, GenrePage } from "../lib/types";
+import type { PlaySource } from "../player/source";
 
 type View = "artists" | "tracks";
 
@@ -37,6 +38,7 @@ function GenreBody({ id, lang }: { id: string; lang: Lang }) {
   const t = useT();
   const page = useRemote<GenrePage>(`genre:${lang}:${id}`, (signal) => api.genre(id, signal));
   const name = (page.status === "ok" && page.data.name) || (location.state as { name?: string } | null)?.name || t.genre.fallbackName;
+  const source = useMemo<PlaySource>(() => ({ kind: "genre", id, name }), [id, name]);
   const memoKey = `${lang}:${id}`;
   const [more, setMore] = useState<MoreArtists | undefined>(() => moreMemo.get(memoKey));
   const [loadingMore, setLoadingMore] = useState(false);
@@ -168,7 +170,7 @@ function GenreBody({ id, lang }: { id: string; lang: Lang }) {
 
       {page.status === "ok" && view === "tracks" && (
         page.data.tracks.length ? (
-          <SelectableTrackList key={id} tracks={page.data.tracks} />
+          <SelectableTrackList key={id} tracks={page.data.tracks} source={source} />
         ) : (
           <EmptyState icon={<MusicNotesIcon size={28} />} title={t.genre.noSongs} body={t.genre.noSongsBody} />
         )

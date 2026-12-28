@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { selectCurrent, usePlayer } from "../player/player";
+import type { PlaySource } from "../player/source";
 import { favoriteIds, useLibrary } from "../stores/library";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
@@ -83,6 +84,7 @@ export function SelectionBar({
   allSelected,
   onToggleAll,
   label,
+  source,
   className,
   playlistName,
 }: {
@@ -93,6 +95,7 @@ export function SelectionBar({
   allSelected: boolean;
   onToggleAll: () => void;
   label: ReactNode;
+  source?: PlaySource;
   className?: string;
 }) {
   const playList = usePlayer((s) => s.playList);
@@ -127,7 +130,7 @@ export function SelectionBar({
           label={chosen.length ? t.common.play : t.common.playAll}
           phoneLabel={t.common.play}
           disabled={!toPlay.length}
-          onClick={() => playList(toPlay, 0)}
+          onClick={() => playList(toPlay, 0, source)}
         />
         <Action icon={<HeartIcon size={16} />} label={t.common.favorite} disabled={!chosen.length} onClick={() => void addFavorites(chosen)} />
         <Action icon={<PlaylistIcon size={16} />} label={t.common.playlist} disabled={!chosen.length} onClick={() => openAddToPlaylist(chosen, playlistName)} />
@@ -244,7 +247,7 @@ const ListRow = memo(function ListRow({
 });
 
 /** A plain list of tracks to pick from, with its own selection bar. Remount (via `key`) to reset the selection. */
-export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; numbered?: boolean }) {
+export function SelectableTrackList({ tracks, numbered, source }: { tracks: Track[]; numbered?: boolean; source?: PlaySource }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const playList = usePlayer((s) => s.playList);
   const chosen = tracks.filter((t) => selected.has(t.id));
@@ -260,7 +263,7 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
       }),
     [],
   );
-  const play = useCallback((i: number) => playList(tracks, i), [playList, tracks]);
+  const play = useCallback((i: number) => playList(tracks, i, source), [playList, tracks, source]);
   const shown = useProgressive(tracks.length);
 
   return (
@@ -268,6 +271,7 @@ export function SelectableTrackList({ tracks, numbered }: { tracks: Track[]; num
       <SelectionBar
         chosen={chosen}
         all={tracks}
+        source={source}
         allSelected={allSelected}
         onToggleAll={() => setSelected(allSelected ? new Set() : new Set(tracks.map((t) => t.id)))}
         label={chosen.length ? <SelectedCount n={chosen.length} total={tracks.length} /> : <Short phone={t.selection.all} wide={t.selection.selectAll} />}
