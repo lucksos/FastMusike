@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { clientUserAgents, DEFAULT_CLIENTS, directAudio, fetchRemoteClients, setPoTokenProvider, validClients, type DirectAudio } from "../../../server/src/directAudio";
-import { pageAgent, pageAudio, sessionPoToken } from "./potoken";
+import { dropPageIdentity, pageAgent, pageAudio, sessionPoToken } from "./potoken";
 import { setClientAgents } from "./audio";
 import { msg, tr } from "../../../server/src/i18n";
 import { trackInfo } from "../../../server/src/playlist";
@@ -253,6 +253,7 @@ export function forgetUrl(url: string, refused = false) {
     if (r.url !== url) continue;
     cache.delete(id);
     if (!refused) continue;
+    if (agentsForPage) dropPageIdentity();
     freshSession();
     if (r.client) {
       const last = refusedAt[r.client] ?? 0;

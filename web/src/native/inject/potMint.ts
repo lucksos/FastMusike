@@ -74,15 +74,19 @@ async function visitorData(): Promise<string> {
   return value;
 }
 
-async function status(url: string): Promise<number | string> {
-  const stop = new AbortController();
-  try {
-    const res = await fetch(url, { credentials: "omit", signal: stop.signal });
-    stop.abort();
-    return res.status;
-  } catch {
-    return "E";
+/** The answer's status only (the download is dropped at once). "E": no answer, even on a second try. */
+async function status(url: string, range?: string): Promise<number | string> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const stop = new AbortController();
+    try {
+      const res = await fetch(url, { credentials: "omit", signal: stop.signal, headers: range ? { Range: range } : {} });
+      stop.abort();
+      return res.status;
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+    }
   }
+  return "E";
 }
 
 /**
@@ -135,8 +139,9 @@ async function play(arg: string) {
       const url = `${best.url}&pot=${encodeURIComponent(session)}`;
       const length = Number(best.contentLength) || 0;
       const later = length > 1_200_000 ? "1100000-1101023" : `${Math.max(0, length - 1024)}-${Math.max(0, length - 1)}`;
-      const probe = [await status(`${url}&range=0-1023`), await status(`${url}&range=${later}`)];
-      if (probe[0] !== 200 || probe[1] !== 200) {
+      // The start, a piece after the first megabyte, and the request the player itself makes (the whole file).
+      const probe = [await status(`${url}&range=0-1023`), await status(`${url}&range=${later}`), await status(url, "bytes=0-")];
+      if (probe[0] !== 200 || probe[1] !== 200 || (probe[2] !== 206 && probe[2] !== 200)) {
         visitor = null; // this identity only gets the start of each song: a new one next
         tried.push(`link test ${probe.join("/")}`);
         continue;
@@ -158,12 +163,24 @@ async function play(arg: string) {
   return { error: tried.join(" | ") };
 }
 
+let line: Promise<unknown> = Promise.resolve();
+
 (globalThis as unknown as { __fmMint: (binding: string) => Promise<string> }).__fmMint = async (binding) => {
-  if (binding === "ver") return "v4";
+  if (binding === "ver") return "v5";
+  // The player was refused a link from the current identity: the next song asks with a new one.
+  if (binding === "drop") {
+    visitor = null;
+    return "ok";
+  }
   if (binding.startsWith("visitor:")) {
     visitor = { value: binding.slice(8), at: Date.now() };
     return "ok";
   }
-  if (binding.startsWith("play:")) return JSON.stringify(await play(binding.slice(5)));
+  if (binding.startsWith("play:")) {
+    // One song at a time: the player asks for the next ten at once, and a burst of requests is what a robot looks like.
+    const mine = line.then(() => play(binding.slice(5)));
+    line = mine.catch(() => undefined);
+    return JSON.stringify(await mine);
+  }
   return (await getMinter()).mintAsWebsafeString(binding);
 };
