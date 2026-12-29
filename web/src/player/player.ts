@@ -104,6 +104,12 @@ const metaOf = (track: Track): SongMeta => ({
  * keeps the app's JavaScript asleep with the screen off (3 was too few: playback stopped after a while).
  */
 const QUEUE_AHEAD = 10;
+/**
+ * The automatic radio's songs, fetched before the queue ends (native players): `after` is the queue's last song. They
+ * go to the native player behind the queue, so the radio starts even while the app's JavaScript is asleep, and join
+ * the queue itself (adoptRadio) only when it gets there: until then songs added to the queue still go before them.
+ */
+let radioAhead: { after: string; tracks: Track[] } | null = null;
 let pendingSeek = 0;
 /**
  * Set while this device controls another one (stores/control.ts): the store shows the other device's player, and its
@@ -272,20 +278,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const s = get();
     const last = s.queue[s.index];
     if (!last) return;
+    // Already fetched while the queue was ending: go straight on.
+    if (adoptRadio()) return load(get().index + 1);
     set({ status: "loading", statusText: "fetchingRadio" });
     logPlayer("fim da fila: buscando rádio");
     try {
-      const known = new Set(get().queue.map((t) => t.id));
-      const more = (await api.radio(last.id)).filter((t) => !known.has(t.id)).slice(0, 25);
+      const tracks = await api.radio(last.id);
       if (mirror) return;
-      if (!more.length) throw new Error("empty");
-      set((st) => ({
-        queue: [...st.queue, ...more],
-        original: st.original ? [...st.original, ...more] : null,
-        source: withRadio(st.source, last.title, more.map((t) => t.id)),
-      }));
-      toast(getT().player.radioContinuing(last.title));
-      logPlayer(`rádio: +${more.length} músicas`);
+      radioAhead = { after: last.id, tracks };
+      if (!adoptRadio()) throw new Error("empty");
       load(get().index + 1);
     } catch (e) {
       logPlayer(`rádio falhou: ${(e as Error).message} — parou`);
@@ -293,6 +294,23 @@ export const usePlayer = create<PlayerState>((set, get) => {
       set({ status: "paused", statusText: null });
       setProgress({ position: 0 });
     }
+  }
+
+  /** Puts the radio's songs at the end of the queue. False when there are none for the queue as it is now. */
+  function adoptRadio(): boolean {
+    const s = get();
+    const last = s.queue[s.queue.length - 1];
+    const more = radioSongs(s);
+    if (!last || !more.length) return false;
+    radioAhead = null;
+    set({
+      queue: [...s.queue, ...more],
+      original: s.original ? [...s.original, ...more] : null,
+      source: withRadio(s.source, last.title, more.map((t) => t.id)),
+    });
+    toast(getT().player.radioContinuing(last.title));
+    logPlayer(`rádio: +${more.length} músicas`);
+    return true;
   }
 
   function onStarted() {
@@ -458,6 +476,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
       const id = (e as CustomEvent<string>).detail;
       logPlayer(`o player passou sozinho para ${id}`);
       queuedNext = null;
+      // Past the end of the queue, into the radio's songs: they join the queue now.
+      const before = get();
+      if (
+        radioFollows(before) &&
+        !upcomingIndices(before, QUEUE_AHEAD).some((k) => before.queue[k]?.id === id) &&
+        radioSongs(before).some((t) => t.id === id)
+      ) {
+        adoptRadio();
+      }
       const s = get();
       const ahead = upcomingIndices(s, QUEUE_AHEAD);
       const back = s.index > 0 && s.queue[s.index - 1]?.id === id ? s.index - 1 : -1;
@@ -729,11 +756,55 @@ function upcomingIndices(s: PlayerState, count: number): number[] {
   return out;
 }
 
+/** Whether the automatic radio is what plays when the queue ends. */
+const radioFollows = (s: PlayerState) => s.autoRadio && s.repeat === "off";
+
+/** The radio's songs already fetched for this queue, without those it has; empty when they were for another ending. */
+function radioSongs(s: PlayerState): Track[] {
+  if (!radioAhead || radioAhead.after !== s.queue[s.queue.length - 1]?.id) return [];
+  const seen = new Set(s.queue.map((t) => t.id));
+  const fresh = radioAhead.tracks.filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+  return fresh.slice(0, 25);
+}
+
+const RADIO_TRIES = 3;
+const RADIO_RETRY_MS = 20_000;
+let radioFetch = { after: "", tries: 0, busy: false, at: 0 };
+
+/** Fetches the radio before the queue ends, while the app is still awake, and hands it over behind the queue. */
+async function fetchRadioAhead() {
+  const after = usePlayer.getState().queue.at(-1)?.id;
+  if (!after || !navigator.onLine) return;
+  if (radioFetch.after !== after) radioFetch = { after, tries: 0, busy: false, at: 0 };
+  const mine = radioFetch;
+  if (mine.busy || mine.tries >= RADIO_TRIES || Date.now() - mine.at < RADIO_RETRY_MS) return;
+  mine.busy = true;
+  mine.tries++;
+  try {
+    const tracks = await api.radio(after);
+    if (mine !== radioFetch) return; // the queue ends in another song now
+    radioAhead = { after, tracks };
+    const found = radioSongs(usePlayer.getState()).length;
+    if (!found) throw new Error("empty");
+    logPlayer(`rádio pronta para o fim da fila: ${found} músicas`);
+    void syncNext();
+  } catch (e) {
+    if (mine !== radioFetch) return;
+    radioAhead = null;
+    logPlayer(`rádio antecipada falhou (${mine.tries} de ${RADIO_TRIES}): ${(e as Error).message}`);
+    if (mine.tries < RADIO_TRIES) setTimeout(() => mine === radioFetch && void syncNext(), RADIO_RETRY_MS + 100);
+  } finally {
+    mine.busy = false;
+    mine.at = Date.now();
+  }
+}
+
 /**
  * Hands the next few songs to the native player ahead of time (Android), with what the notification shows for them,
  * so they start right when the previous one ends (gaplessly) and the lock screen's buttons can move between them,
- * even while Android keeps the app's JavaScript asleep with the screen off. Called when a song starts and whenever
- * the queue, the position in it or the repeat mode changes.
+ * even while Android keeps the app's JavaScript asleep with the screen off. When the queue ends within those songs,
+ * the automatic radio's follow it. Called when a song starts and whenever the queue, the position in it, the repeat
+ * mode or the automatic radio changes.
  */
 async function syncNext() {
   const media = audio as QueueingAudio;
@@ -742,29 +813,61 @@ async function syncNext() {
   // Only once the current song is in the player: songs queued before its "load" would be wiped by it.
   if (s.status !== "playing" && s.status !== "paused") return;
   const tracks = upcomingIndices(s, QUEUE_AHEAD).map((i) => s.queue[i]!);
-  const want = tracks.map((t) => t.id).join(",");
-  if (want === queuedNext) return;
+  const room = radioFollows(s) ? QUEUE_AHEAD - tracks.length : 0;
+  const radio = room > 0 ? radioSongs(s) : [];
+  const keyOf = (radioIds: string[]) => [...tracks.map((t) => t.id), ...radioIds].join(",");
+  const want = keyOf(radio.slice(0, room).map((t) => t.id));
+  const needsRadio = room > 0 && !radio.length;
+  if (want === queuedNext) {
+    if (needsRadio) void fetchRadioAhead();
+    return;
+  }
   queuedNext = want;
   const mine = token;
+  const stale = () => mine !== token || queuedNext !== want;
   const songs: QueuedSong[] = [];
-  for (const track of tracks) {
+  const resolve = async (track: Track): Promise<boolean> => {
     try {
       const source = streamSource(track.id, "audio", s.quality);
       const url = typeof source === "string" ? source : await source;
       songs.push({ ...metaOf(track), url });
+      return true;
     } catch {
-      break; // this one can't be resolved now: the app handles it when it gets there
+      return false;
     }
-    if (mine !== token || queuedNext !== want) return;
+  };
+  for (const track of tracks) {
+    const ok = await resolve(track);
+    if (stale()) return;
+    if (!ok) break; // this one can't be resolved now: the app handles it when it gets there
   }
-  if (mine !== token || queuedNext !== want) return;
+  const complete = songs.length === tracks.length;
+  // The radio only follows a complete queue. A song of it that can't play is left out: another takes its place.
+  const refused = new Set<string>();
+  if (complete) {
+    for (const track of radio) {
+      if (songs.length >= QUEUE_AHEAD || refused.size >= 5) break;
+      const ok = await resolve(track);
+      if (stale()) return;
+      if (!ok) refused.add(track.id);
+    }
+  }
+  if (refused.size && radioAhead && navigator.onLine) {
+    radioAhead = { ...radioAhead, tracks: radioAhead.tracks.filter((t) => !refused.has(t.id)) };
+  }
   media.preloadQueue(songs);
-  logPlayer(`fila do player: ${songs.length} de ${tracks.length} próximas prontas`);
-  if (songs.length < tracks.length) queuedNext = null; // try the rest again on the next change
+  const fromRadio = Math.max(0, songs.length - tracks.length);
+  logPlayer(
+    `fila do player: ${songs.length - fromRadio} de ${tracks.length} próximas prontas` +
+      (fromRadio ? ` + ${fromRadio} da rádio` : ""),
+  );
+  // Try the rest again on the next change; else remember what the player really has.
+  queuedNext = complete ? keyOf(songs.slice(tracks.length).map((t) => t.id)) : null;
+  if (complete && needsRadio) void fetchRadioAhead();
 }
 
 usePlayer.subscribe((s, prev) => {
-  if (s.queue !== prev.queue || s.index !== prev.index || s.repeat !== prev.repeat || s.status !== prev.status) {
+  if (s.queue !== prev.queue || s.index !== prev.index || s.repeat !== prev.repeat || s.autoRadio !== prev.autoRadio || s.status !== prev.status) {
     void syncNext();
   }
 });

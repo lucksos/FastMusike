@@ -22,6 +22,26 @@ Resumo por tema, depois o detalhe versão por versão:
 | Atualizações rápidas sem APK novo (Android) | fast.39 |
 | "Tocando de": de qual playlist a música vem | fast.54 |
 | Controle remoto entre os aparelhos | fast.55 |
+| Rádio automático com a tela apagada | fast.56 |
+
+---
+
+## fast.56 — Rádio automático com a tela apagada
+
+**Correções**
+- **A rádio não começava quando a playlist acabava com a tela apagada.** O app só buscava a rádio depois da última
+  música, e nessa hora o Android já o tinha adormecido: a música parava até o app ser aberto. Agora ele busca a rádio
+  antes, quando faltam menos de 10 músicas para o fim da fila, e deixa as músicas prontas no player nativo, que segue
+  sozinho. Vale também para uma música avulsa.
+
+**Para saber**
+- As músicas da rádio só aparecem na fila quando ela chega nelas. O que você adicionar à fila antes disso toca primeiro.
+- Uma música da rádio que o YouTube bloqueia é pulada.
+- O player nativo recebe até 10 músicas por vez. Se o app ficar adormecido o tempo todo, a música ainda para depois
+  delas; abrir o app completa a lista de novo.
+- Com o Rádio automático desligado (na fila) ou com repetir ligado, nada muda.
+
+Chega como atualização rápida para quem tem a fast.39 ou mais nova.
 
 ---
 
