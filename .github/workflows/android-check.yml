@@ -1,0 +1,36 @@
+# Compiles the Android app on every branch except main (android.yml builds and publishes that one), so a change to the
+# native code is checked before it is merged. Nothing is signed or published.
+name: Android check (FastMusike)
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "mobile/**"
+      - "web/**"
+      - "server/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm --filter @musike/mobile build
+      - run: ./gradlew --no-daemon assembleDebug
+        working-directory: mobile/android

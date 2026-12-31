@@ -12,6 +12,7 @@ import {
   type IdentifyBackend,
   type OfflineBackend,
   type SystemMedia,
+  type BackgroundBridge,
   type SyncBridge,
   type Updater,
 } from "./apiTypes";
@@ -130,6 +131,8 @@ export const syncBridge: SyncBridge | null = makeDesktopSync({
   library: () => api.library(),
   importLibrary: (backup, mode) => api.importLibrary(backup, mode),
 });
+/** Party mode with the screen off: only Android needs (and has) it. */
+export const background: BackgroundBridge | null = null;
 /** Identify song by listening: FastMusike on Android and Windows. */
 export const identify: IdentifyBackend | null = desktopIdentifyBackend;
 

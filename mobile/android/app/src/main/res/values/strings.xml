@@ -4,6 +4,8 @@
     <string name="title_activity_main" translatable="false">FastMusike</string>
     <string name="package_name" translatable="false">app.fastmusike.android</string>
     <string name="custom_url_scheme" translatable="false">app.musike.android</string>
+    <string name="party_title">Party mode is on</string>
+    <string name="party_waiting">Waiting for the first song</string>
     <string name="playback_channel">Playback</string>
     <string name="playback_play">Play</string>
     <string name="playback_pause">Pause</string>

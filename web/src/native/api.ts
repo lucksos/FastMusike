@@ -5,7 +5,7 @@ import { msg, tr, type MsgKey } from "../../../server/src/i18n";
 import * as library from "../../../server/src/library";
 import { HttpError, VIDEO_ID } from "../../../server/src/types";
 import { getLang, getT } from "../i18n";
-import { ApiError, type MusikeApi, type SyncBridge, type SystemInfo } from "../lib/apiTypes";
+import { ApiError, type BackgroundBridge, type MusikeApi, type SyncBridge, type SystemInfo } from "../lib/apiTypes";
 import "./android";
 import { media } from "./media";
 import { androidAudioBridge, audioEngine, nativePlayerLog, setAudioEngine } from "./audio";
@@ -199,6 +199,22 @@ export const syncBridge: SyncBridge | null =
       deviceName: async () => (await DeviceInfo.info().catch(() => ({ model: "" }))).model || (ios ? "iPhone" : "Android"),
     }
     : null;
+
+/** MusikePartyPlugin.java: the app stays awake with the screen off while a party is on. */
+const PartyNative = registerPlugin<{
+  stay(o: { on: boolean }): Promise<void>;
+  unrestricted(): Promise<{ value: boolean }>;
+  askUnrestricted(): Promise<void>;
+  openSettings(): Promise<void>;
+}>("MusikeParty");
+export const background: BackgroundBridge | null = android
+  ? {
+      stay: (on) => PartyNative.stay({ on }),
+      unrestricted: async () => (await PartyNative.unrestricted()).value,
+      askUnrestricted: () => PartyNative.askUnrestricted(),
+      openSettings: () => PartyNative.openSettings(),
+    }
+  : null;
 
 export const audioBridge = androidAudioBridge();
 export const identify = ios ? iosIdentify() : androidIdentify;

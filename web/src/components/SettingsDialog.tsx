@@ -19,6 +19,7 @@ import { BackupSection } from "./BackupSection";
 import { AccentPicker, LayoutSection } from "./CustomizeSection";
 import { Modal } from "./Modal";
 import { DevicesSection } from "./DevicesSection";
+import { PartySection } from "./Party";
 import { DriveSection } from "./DriveSection";
 import { OfflineSection } from "./OfflineSection";
 import { UpdateSection } from "./UpdateSection";
@@ -211,6 +212,8 @@ export function SettingsDialog() {
         <OfflineSection />
 
         <LayoutSection />
+
+        <PartySection />
 
         <DevicesSection />
 

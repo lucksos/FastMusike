@@ -80,6 +80,8 @@ public class PlaybackService extends Service {
     static Listener listener;
     static Transport transport;
     private static PlaybackService instance;
+    /** Party mode (MusikePartyPlugin): guests' requests must get in even while the music is paused or not on yet. */
+    static boolean party;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private MediaSession session;
@@ -92,10 +94,12 @@ public class PlaybackService extends Service {
      * opened. Ten minutes covers the usual pauses; the notification can't be swiped away during them.
      */
     private static final long PAUSED_FOREGROUND_MS = 10 * 60 * 1000L;
+    /** As long as a party lasts at most (web/src/lib/party.ts). */
+    private static final long PARTY_MAX_MS = 12 * 60 * 60 * 1000L;
     private boolean leaveScheduled;
     private final Runnable leaveForeground = () -> {
         leaveScheduled = false;
-        if (state.playing || !foreground) return;
+        if (state.playing || party || !foreground) return;
         stopForeground(STOP_FOREGROUND_DETACH);
         foreground = false;
     };
@@ -109,7 +113,7 @@ public class PlaybackService extends Service {
             instance.render();
             return;
         }
-        if (!state.playing) return;
+        if (!state.playing && !party) return;
         Intent intent = new Intent(context, PlaybackService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
@@ -195,7 +199,7 @@ public class PlaybackService extends Service {
                 return START_NOT_STICKY;
             }
             if (name.equals("dismiss")) {
-                if (!state.playing) stopSelf();
+                if (!state.playing && !party) stopSelf();
             } else {
                 emit(name, -1);
             }
@@ -238,16 +242,20 @@ public class PlaybackService extends Service {
     }
 
     private void render() {
+        if (!state.playing && !party && state.title.isEmpty()) {
+            stopSelf(); // it was only here for a party, over before any music
+            return;
+        }
         loadArtwork(state.artwork);
         session.setMetadata(metadata());
         session.setPlaybackState(playbackState());
         Notification notification = buildNotification();
-        if (state.playing) {
+        if (state.playing || party) {
             main.removeCallbacks(leaveForeground);
             leaveScheduled = false;
-            // Renewed by every progress report; lapses if nothing reports.
-            wakeLock.acquire(30 * 60 * 1000L);
-            setNoisyReceiver(true);
+            // Renewed by every progress report; lapses if nothing reports. A paused party has none: it lasts the party.
+            wakeLock.acquire(party ? PARTY_MAX_MS : 30 * 60 * 1000L);
+            setNoisyReceiver(state.playing);
             goForeground(notification);
         } else {
             // No need to keep the CPU awake while paused: a button press wakes the phone by itself.
@@ -311,14 +319,14 @@ public class PlaybackService extends Service {
     private Notification buildNotification() {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat_musike)
-            .setContentTitle(state.title)
-            .setContentText(state.artist)
+            .setContentTitle(state.title.isEmpty() && party ? getString(R.string.party_title) : state.title)
+            .setContentText(state.title.isEmpty() && party ? getString(R.string.party_waiting) : state.artist)
             .setLargeIcon(artwork)
             .setContentIntent(openApp())
             .setDeleteIntent(command("dismiss"))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
-            .setOngoing(state.playing)
+            .setOngoing(state.playing || party)
             .setColor(0xFFC3EC52)
             .addAction(action(R.drawable.ic_media_previous, R.string.playback_previous, "previous"))
             .addAction(

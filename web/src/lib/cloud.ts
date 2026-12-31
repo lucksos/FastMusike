@@ -1,6 +1,7 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import { browserLocalPersistence, indexedDBLocalPersistence, initializeAuth, signInAnonymously, type Auth } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, signInAnonymously, type Auth } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   deleteDoc,
   deleteField,
   doc,
@@ -36,6 +37,7 @@ import type { Collections } from "./sync";
  *   libraries/{lib}/sync/r{rev}-{i}  { data }                    ...as JSON split into parts (1 MB per document)
  *   libraries/{lib}/devices/{uid}    { name, platform, seen, now } what each device is playing ("continue")
  *   libraries/{lib}/devices/{uid}/commands/{id} { by, name, at, json } remote control: what that device should do
+ *   parties/{id}...                  party mode, see lib/party.ts
  *   invites/{code}                   { lib, by, exp, joiners: { uid: info }, accepted: { uid: true }, refused }
  *
  * This configuration isn't a secret: every app that uses Firebase ships it. The rules protect the data.
@@ -184,23 +186,40 @@ export interface Cloud {
 }
 
 let started: Promise<Cloud> | null = null;
+let connected: Promise<{ db: Firestore; uid: string }> | null = null;
+
+/** The database and this app's (or, on the party page, this guest's) anonymous user. */
+export function openDb(): Promise<{ db: Firestore; uid: string }> {
+  connected ??= connect().catch((e) => {
+    connected = null;
+    throw e;
+  });
+  return connected;
+}
 
 /** Signs in (anonymously, once per installed app) and gives the API. */
 export function openCloud(): Promise<Cloud> {
-  started ??= start().catch((e) => {
+  started ??= openDb().then(({ db, uid }) => makeCloud(db, uid)).catch((e) => {
     started = null;
     throw e;
   });
   return started;
 }
 
-async function start(): Promise<Cloud> {
-  const app: FirebaseApp = initializeApp(config, "fastmusike");
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+async function connect(): Promise<{ db: Firestore; uid: string }> {
+  // Kept between attempts: a first try without a connection must not get in the way of the next.
+  app ??= initializeApp(config, "fastmusike");
   // Only the anonymous sign-in, kept on the device: initializeAuth leaves out Google/Apple sign-in pages and reCAPTCHA.
-  const auth: Auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  auth ??= initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  if (import.meta.env.MODE === "emulator") connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
   await auth.authStateReady();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
-  return makeCloud(getFirestore(app), user.uid);
+  const db = getFirestore(app);
+  // Development only: the page's own test against the Firebase emulators (vite --mode emulator).
+  if (import.meta.env.MODE === "emulator") connectFirestoreEmulator(db, "127.0.0.1", 8080);
+  return { db, uid: user.uid };
 }
 
 export function makeCloud(db: Firestore, uid: string): Cloud {

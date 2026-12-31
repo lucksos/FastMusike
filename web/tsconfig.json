@@ -22,7 +22,8 @@
   },
   "include": [
     "src",
-    "vite.config.ts"
+    "vite.config.ts",
+    "vite.party.config.ts"
   ],
   "exclude": [
     "src/native"

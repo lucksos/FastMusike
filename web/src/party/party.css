@@ -1,0 +1,3 @@
+@import "../styles.css";
+/* This page is built from its own folder (vite.party.config.ts), where Tailwind wouldn't find these classes. */
+@source "./";

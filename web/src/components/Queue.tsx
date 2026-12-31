@@ -5,9 +5,11 @@ import { useT } from "../i18n";
 import { cn, formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../player/player";
+import { useAskedBy } from "../stores/party";
 import { useUi } from "../stores/ui";
 import { Artwork } from "./Artwork";
 import { Equalizer } from "./Brand";
+import { PartyRow } from "./Party";
 import { SourceLine, useSourceLine } from "./SourceLine";
 
 /** Height of a queue row: 40px cover + 6px padding above and below. */
@@ -34,6 +36,7 @@ const QueueRow = memo(function QueueRow({
 }) {
   const t = useT();
   const openMenu = useUi((s) => s.openMenu);
+  const askedBy = useAskedBy(track.id);
   // The song's menu (save in playlists, favorites, play next...), as in any song list.
   const more = (
     <button
@@ -60,7 +63,10 @@ const QueueRow = memo(function QueueRow({
       <Artwork src={track.thumb} className="pointer-events-none size-10 rounded-[8px]" />
       <div className="pointer-events-none min-w-0 flex-1">
         <p className={cn("truncate text-sm font-medium", isCurrent ? "text-accent-text" : "text-fg")}>{track.title}</p>
-        <p className="truncate text-xs text-fg-2">{track.artist}</p>
+        <p className="truncate text-xs text-fg-2">
+          {askedBy && <span className="font-medium text-accent-text">{t.party.askedBy(askedBy)} · </span>}
+          {track.artist}
+        </p>
       </div>
       {isCurrent ? (
         <>
@@ -114,12 +120,14 @@ export function QueueList({ compact = false, onCloseSheet }: { compact?: boolean
         </span>
         <p className="font-medium">{t.queue.emptyTitle}</p>
         <p className="max-w-[28ch] text-sm text-fg-2">{t.queue.emptyBody}</p>
+        <PartyRow className="mt-4 w-full" />
       </div>
     );
   }
 
   return (
     <div className={cn("flex flex-col gap-4", compact ? "" : "pb-4")}>
+      <PartyRow className="mx-2" />
       <section>
         <h3 className="px-2 pb-1.5 text-xs font-medium text-fg-3">
           {hasSource ? <SourceLine onCloseSheet={onCloseSheet} /> : t.queue.nowPlaying}

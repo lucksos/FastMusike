@@ -27,6 +27,7 @@ import { Rail } from "./components/Rail";
 import { TitleBar } from "./components/TitleBar";
 import { desktop } from "./lib/desktop";
 import { HandoffCard } from "./components/HandoffCard";
+import { PartyDialog } from "./components/Party";
 import { RemoteDialog } from "./components/RemoteControl";
 import { Toasts } from "./components/Toasts";
 import { TrackMenu } from "./components/TrackMenu";
@@ -43,6 +44,7 @@ import { openSettings, useSystem } from "./stores/system";
 import { startDriveBackups } from "./stores/drive";
 import { startSync } from "./stores/sync";
 import { startControl, useControl } from "./stores/control";
+import { startPartyMode } from "./stores/party";
 import { useIdentify } from "./stores/identify";
 import { useOffline } from "./stores/offline";
 import { checkForUpdatesLater } from "./stores/update";
@@ -139,10 +141,12 @@ export default function App() {
     const stopBackups = startDriveBackups();
     const stopSync = startSync();
     const stopControl = startControl();
+    const stopParty = startPartyMode();
     return () => {
       stopBackups();
       stopSync();
       stopControl();
+      stopParty();
     };
   }, []);
 
@@ -301,6 +305,7 @@ export default function App() {
       <IdentifySheet />
       <HandoffCard />
       <RemoteDialog />
+      <PartyDialog />
       <Toasts />
     </div>
   );

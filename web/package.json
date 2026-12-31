@@ -7,6 +7,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "build:native": "tsc --noEmit -p tsconfig.native.json && vite build --mode native",
+    "build:party": "tsc --noEmit && vite build --config vite.party.config.ts",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.native.json"
   },
@@ -21,6 +22,7 @@
     "bgutils-js": "4.0.3",
     "firebase": "13.5.1",
     "motion": "14.1.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.4.0",

@@ -62,5 +62,51 @@ service cloud.firestore {
       );
       allow delete: if signedIn() && member(resource.data.lib);
     }
+
+    // Party mode: guests without the app, on the page the QR code opens (web/src/party). The party's id is random and
+    // only in the QR code; it can't be listed. Guests see the party itself and what they sent, never the library.
+    match /parties/{id} {
+      function party() {
+        return get(/databases/$(database)/documents/parties/$(id)).data;
+      }
+      function isHost() {
+        return signedIn() && party().host == request.auth.uid;
+      }
+      function validParty(d) {
+        return d.keys().hasOnly(['host', 'mode', 'exp', 'now'])
+          && d.host == request.auth.uid
+          && d.mode in ['add', 'full']
+          && d.exp is timestamp && d.exp < request.time + duration.value(13, 'h')
+          && d.now is string;
+      }
+      allow get: if signedIn() && (resource.data.host == request.auth.uid || request.time < resource.data.exp);
+      allow create: if signedIn() && validParty(request.resource.data);
+      allow update: if signedIn() && resource.data.host == request.auth.uid && validParty(request.resource.data);
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+
+      // What guests ask for. Ten numbered places each, freed by the host as it answers: nobody can flood a party.
+      match /requests/{rid} {
+        allow read: if signedIn() && (resource.data.by == request.auth.uid || isHost());
+        allow create: if signedIn()
+          && rid.matches(request.auth.uid + '_[0-9]')
+          && request.resource.data.keys().hasOnly(['by', 'name', 'at', 'cmd', 'arg'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 24
+          && request.resource.data.arg is string && request.resource.data.arg.size() <= 120
+          && request.time < party().exp
+          && (request.resource.data.cmd in ['hello', 'search', 'add']
+            || (party().mode == 'full'
+              && request.resource.data.cmd in ['play', 'pause', 'next', 'prev', 'jump', 'remove']));
+        allow delete: if isHost();
+      }
+
+      // The answer to a guest's search: written by the host, read by that guest.
+      match /results/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isHost());
+        allow create, update, delete: if isHost();
+      }
+    }
   }
 }

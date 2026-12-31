@@ -872,6 +872,21 @@ usePlayer.subscribe((s, prev) => {
   }
 });
 
+/**
+ * Puts a song a guest asked for (party mode) in this player's queue at `at`, or starts with it when nothing is there.
+ * Controlling another device, it goes to the end of that one's queue, which only it can rearrange.
+ */
+export function insertTrack(track: Track, at: number) {
+  const s = usePlayer.getState();
+  if (!s.queue.length) return s.playList([track]);
+  if (mirror) return s.addToQueue(track);
+  const i = Math.max(s.index + 1, Math.min(at, s.queue.length));
+  usePlayer.setState({
+    queue: [...s.queue.slice(0, i), track, ...s.queue.slice(i)],
+    original: s.original ? [...s.original, track] : null,
+  });
+}
+
 /** The element playing right now, if a track is loaded. */
 function activeMediaElement(): HTMLMediaElement | null {
   return loaded ? mediaFor(loaded.kind) : null;

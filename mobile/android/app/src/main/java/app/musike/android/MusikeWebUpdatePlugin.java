@@ -52,7 +52,7 @@ public class MusikeWebUpdatePlugin extends Plugin {
      * What the web files may expect from this app's native code. Raise it whenever native code changes in a way new
      * web code depends on (a new plugin method, a new command): older apps then get the full update instead.
      */
-    public static final int NATIVE_API = 1;
+    public static final int NATIVE_API = 2;
 
     private static final String PREFS = "musike-web-update";
     /** Capacitor's own setting for where the page is served from (com.getcapacitor.plugin.WebView). */

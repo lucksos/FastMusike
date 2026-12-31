@@ -23,6 +23,30 @@ Resumo por tema, depois o detalhe versão por versão:
 | "Tocando de": de qual playlist a música vem | fast.54 |
 | Controle remoto entre os aparelhos | fast.55 |
 | Rádio automático com a tela apagada | fast.56 |
+| Modo festa: amigos põem músicas por QR Code | fast.57 |
+
+---
+
+## fast.57 — Modo festa: amigos põem músicas por QR Code
+
+**Novidades**
+- **Modo festa** (no topo da fila e em Ajustes): mostra um QR Code. Quem lê, no Android ou no iPhone, abre uma página
+  no navegador, põe o nome e já busca e adiciona músicas. Sem instalar nada, sem conta e em qualquer rede.
+- **O que os convidados podem fazer**: "Só adicionar" (de fábrica) ou "Controle total" (também tocar, pausar, pular,
+  escolher e remover da fila). Dá para trocar no meio da festa.
+- **Os pedidos tocam logo depois da música atual**, na ordem em que chegam, antes do resto da fila, e mostram quem
+  pediu. Dois convidados pulando a mesma música pulam uma vez só.
+- **Encerrar a festa** faz o QR Code parar de valer. Sem isso, ele vale por 12 horas. Fechar e abrir o app no meio
+  continua a mesma festa.
+- **Tela apagada (Android)**: durante a festa o app inteiro fica acordado, não só a música, mesmo pausada. O app pede
+  para sair da economia de bateria e mostra onde fica a chave de alguns fabricantes. Gasta mais bateria.
+
+**Para saber**
+- As buscas dos convidados são feitas pelo app de quem dá a festa: ele precisa estar aberto. No iPhone, na tela.
+- Os convidados não veem nem mudam a biblioteca: só a festa (a música atual e as 30 próximas).
+- Controlando outro aparelho, os pedidos vão para o fim da fila dele.
+
+Esta versão precisa do APK novo no Android: a atualização rápida não basta.
 
 ---
 

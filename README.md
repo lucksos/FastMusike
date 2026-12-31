@@ -51,6 +51,10 @@ aparelho tocava. Fica em **Ajustes › Aparelhos e sincronização**.
 qualquer combinação (celular e PC, dois celulares, PC e iPhone). O outro precisa estar com o app aberto; no iPhone, na
 tela. **Passar a música para lá** e **Trazer a música para cá** mudam a música de aparelho sem perder o ponto.
 
+**Modo festa:** no topo da fila (e em Ajustes), mostra um QR Code. Os amigos leem e escolhem músicas numa página web,
+sem instalar nada. A página (`web/src/party`) vai para o Firebase Hosting, junto com as regras:
+`pnpm --filter @musike/web build:party` e depois `npx firebase-tools deploy --only hosting,firestore:rules`.
+
 **Onde fica e quanto custa:** projeto Firebase **MeusApps** (`meusapps-513618`), banco Firestore em São Paulo. O uso
 de duas pessoas fica muito abaixo da cota gratuita diária (50 mil leituras e 20 mil gravações). Como proteção, cada
 aparelho envia no máximo 1.500 atualizações por dia, e há um orçamento de R$ 5/mês no Google Cloud que avisa por

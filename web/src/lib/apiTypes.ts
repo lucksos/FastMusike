@@ -130,6 +130,18 @@ export interface SyncBridge {
   platform: "android" | "ios" | "windows";
 }
 
+/** Party mode with the screen off (MusikePartyPlugin.java): keeps the whole app awake, not just the music. */
+export interface BackgroundBridge {
+  /** Awake from now on, until stay(false). */
+  stay(on: boolean): Promise<void>;
+  /** Whether Android's battery saving already leaves the app alone. */
+  unrestricted(): Promise<boolean>;
+  /** Android's own question: "let the app always run in the background?". */
+  askUnrestricted(): Promise<void>;
+  /** The app's page in Android's settings, where phone makers add their own battery switches. */
+  openSettings(): Promise<void>;
+}
+
 /** A song recognized by listening (Shazam), before it is looked up on YouTube Music. */
 export interface IdentifiedSong {
   title: string;

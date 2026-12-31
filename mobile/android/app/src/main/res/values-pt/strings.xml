@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="party_title">Modo festa ligado</string>
+    <string name="party_waiting">Esperando a primeira música</string>
     <string name="playback_channel">Reprodução</string>
     <string name="playback_play">Tocar</string>
     <string name="playback_pause">Pausar</string>
